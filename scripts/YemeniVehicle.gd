@@ -7,7 +7,7 @@ class_name YemeniVehicle
 const CATALOG := [
 	{
 		"id": "shas",
-		"name": "شاص تويوتا 4x4",
+		"name": "شاص 4x4",
 		"tagline": "عزم جبار وثبات مع نظام تعليق قوي",
 		"mass": 1600.0,
 		"engine_power": 82.0,
