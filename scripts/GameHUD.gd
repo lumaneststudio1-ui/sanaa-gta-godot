@@ -522,6 +522,18 @@ func _build_splash() -> void:
 	splash_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(splash_panel)
 
+	# Real archive photograph of Sana'a is used as the title-screen backdrop.
+	var hero_texture := ResourceLoader.load("res://assets/photos/sanaa_street.jpg") as Texture2D if ResourceLoader.exists("res://assets/photos/sanaa_street.jpg") else null
+	if hero_texture != null:
+		var hero := TextureRect.new()
+		hero.texture = hero_texture
+		hero.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		hero.modulate = Color(1.0, 1.0, 1.0, 0.56)
+		hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		splash_panel.add_child(hero)
+
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	splash_panel.add_child(center)
