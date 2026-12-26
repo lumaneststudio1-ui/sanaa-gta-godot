@@ -86,10 +86,22 @@ func setup_traffic(map_data: Dictionary) -> void:
 		})
 
 func _build_car_mesh(seed_idx: int, glass_mat: Material, head_mat: Material, tail_mat: Material) -> Node3D:
-	var root := Node3D.new()
+	var root := AnimatableBody3D.new()
+	root.collision_layer = 2
+	root.collision_mask = 1
+	root.sync_to_physics = true
 	var is_taxi := seed_idx % 4 == 0
 	var is_bus := seed_idx % 5 == 1
 	var is_pickup := not is_bus and seed_idx % 6 == 2
+
+	# Dynamic-looking traffic keeps a physics hitbox so the player can bump
+	# vehicles instead of driving through decorative meshes.
+	var hitbox := CollisionShape3D.new()
+	var hitbox_shape := BoxShape3D.new()
+	hitbox_shape.size = Vector3(1.95, 2.25 if is_bus else 1.65, 4.8)
+	hitbox.shape = hitbox_shape
+	hitbox.position.y = 1.02 if is_bus else 0.82
+	root.add_child(hitbox)
 
 	var body_color: Color = COLORS[0] if is_taxi else COLORS[(seed_idx * 3 + 1) % COLORS.size()]
 	var imported_path := "res://assets/models/sanaa_van.glb" if is_bus else (
