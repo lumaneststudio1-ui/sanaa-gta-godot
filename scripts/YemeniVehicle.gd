@@ -510,7 +510,7 @@ func _build_chassis_and_wheels(vid: String) -> void:
 		"habba":
 			imported_path = "res://assets/models/sanaa_suv.glb"
 		"taxi":
-			imported_path = "res://assets/models/sanaa_sedan.glb"
+			imported_path = "res://assets/models/sanaa_taxi.glb"
 		"bus":
 			imported_path = "res://assets/models/sanaa_van.glb"
 	if ResourceLoader.exists(imported_path):
@@ -518,7 +518,9 @@ func _build_chassis_and_wheels(vid: String) -> void:
 		if imported_scene != null:
 			var imported_model := imported_scene.instantiate() as Node3D
 			if imported_model != null:
-				imported_model.rotation.y = PI
+				# The licensed source models already face +Z in Godot. Wheels are
+				# separate nodes and are replaced by the live VehicleWheel3D objects.
+				imported_model.rotation.y = 0.0
 				add_child(imported_model)
 				body.visible = false
 				_hide_imported_wheel_meshes(imported_model)
