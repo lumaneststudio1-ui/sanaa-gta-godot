@@ -92,7 +92,11 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=SanaaGTA Development,O=SanaaGTA,C=YE"
-            sed -i "s|keystore/debug=\"\"|keystore/debug=\"$KEYSTORE\"|g" export_presets.cfg
+            sed -i \
+              -e "s|keystore/debug=\"\"|keystore/debug=\"$KEYSTORE\"|" \
+              -e "s|keystore/debug_user=\"\"|keystore/debug_user=\"androiddebugkey\"|" \
+              -e "s|keystore/debug_password=\"\"|keystore/debug_password=\"android\"|" \
+              export_presets.cfg
             echo "BUILD_MODE=debug" >> "$GITHUB_ENV"
             echo "::warning::Release signing secrets are not configured. APK will be uploaded as a development artifact only; no public release will be created."
           fi
@@ -109,10 +113,29 @@ jobs:
         run: |
           set -e
           mkdir -p build
+          python3 -m unittest discover -s tests -v
+          python3 scripts/download_sanaa_photos.py
+          test -s assets/photos/sanaa_street.jpg
+          test -s assets/photos/bab_al_yemen.jpg
+          test -s assets/photos/old_city_street.jpg
           godot --headless --verbose --import 2>&1 | tee import.log
           if grep -q "SCRIPT ERROR:" import.log; then
             echo "::error::GDScript compile/parse errors detected!"
             grep -A 2 "SCRIPT ERROR:" import.log
+            exit 1
+          fi
+
+          # Parse all scripts, then instantiate the actual game scene headlessly.
+          godot --headless --path . --editor --quit --verbose 2>&1 | tee editor-scan.log
+          if grep -q "SCRIPT ERROR:" editor-scan.log; then
+            echo "::error::GDScript errors detected during editor scan!"
+            grep -A 3 "SCRIPT ERROR:" editor-scan.log
+            exit 1
+          fi
+          godot --headless --path . --quit-after 3 --verbose 2>&1 | tee runtime-smoke.log
+          if grep -q "SCRIPT ERROR:" runtime-smoke.log; then
+            echo "::error::GDScript runtime errors detected!"
+            grep -A 3 "SCRIPT ERROR:" runtime-smoke.log
             exit 1
           fi
 
@@ -129,13 +152,13 @@ jobs:
           fi
           test -s build/SanaaGTA-arm64.apk
           "${ANDROID_HOME}/build-tools/34.0.0/aapt" dump badging build/SanaaGTA-arm64.apk > build/apk-metadata.txt
-          grep -F "package: name='com.alisalah.sanaagta' versionCode='5' versionName='1.2.2'" build/apk-metadata.txt
+          grep -F "package: name='com.alisalah.sanaagta' versionCode='6' versionName='1.3.0'" build/apk-metadata.txt
           ls -lh build/SanaaGTA-arm64.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SanaaGTA-arm64-v1.2.2-${{ env.BUILD_MODE }}
+          name: SanaaGTA-arm64-v1.3.0-${{ env.BUILD_MODE }}
           path: build/SanaaGTA-arm64.apk
 
       - name: Publish GitHub Release with Direct APK Download
