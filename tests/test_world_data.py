@@ -1,0 +1,65 @@
+import json
+import math
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SanaWorldDataTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads((ROOT / "assets/data/sanaa_map.json").read_text(encoding="utf-8"))
+
+    def test_required_city_layers_are_present(self):
+        self.assertGreaterEqual(len(self.data.get("roads", [])), 300)
+        self.assertGreaterEqual(len(self.data.get("buildings", [])), 900)
+        self.assertGreaterEqual(len(self.data.get("landmarks", [])), 10)
+        self.assertGreaterEqual(len(self.data.get("trafficPaths", [])), 20)
+
+    def test_road_geometry_is_finite_and_usable(self):
+        roads = self.data["roads"]
+        for road in roads:
+            points = road.get("p", [])
+            self.assertGreaterEqual(len(points), 2)
+            self.assertGreater(float(road.get("w", 0)), 0)
+            for point in points:
+                self.assertEqual(len(point), 2)
+                self.assertTrue(math.isfinite(float(point[0])))
+                self.assertTrue(math.isfinite(float(point[1])))
+
+    def test_buildings_have_positive_dimensions(self):
+        for building in self.data["buildings"]:
+            for key in ("x", "z", "w", "d", "h", "a"):
+                self.assertTrue(math.isfinite(float(building[key])))
+            self.assertGreater(float(building["w"]), 0)
+            self.assertGreater(float(building["d"]), 0)
+            self.assertGreater(float(building["h"]), 0)
+
+    def test_named_city_landmarks_exist(self):
+        names = {str(item.get("n", "")) for item in self.data.get("landmarks", [])}
+        self.assertTrue(any("باب اليمن" in name for name in names))
+        self.assertTrue(any("التحرير" in name for name in names))
+        self.assertTrue(any("الزبيري" in name for name in names))
+
+    def test_spawn_is_inside_playable_bounds(self):
+        meta = self.data["meta"]
+        spawn = meta["spawn"]
+        self.assertLessEqual(abs(float(spawn["x"])), float(meta["boundX"]))
+        self.assertLessEqual(abs(float(spawn["z"])), float(meta["boundZ"]))
+
+
+class PhotoAttributionTests(unittest.TestCase):
+    def test_each_photo_has_reuse_license_and_source(self):
+        photos = json.loads((ROOT / "assets/photos/credits.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(photos), 3)
+        for photo in photos:
+            self.assertTrue(photo["file"].endswith(".jpg"))
+            self.assertIn("CC BY-SA", photo["license"])
+            self.assertTrue(photo["author"])
+            self.assertTrue(photo["source_page"].startswith("https://commons.wikimedia.org/"))
+            self.assertTrue(photo["license_url"].startswith("https://creativecommons.org/"))
+
+
+if __name__ == "__main__":
+    unittest.main()
