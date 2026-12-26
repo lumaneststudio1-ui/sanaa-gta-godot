@@ -49,12 +49,39 @@ jobs:
           rm -rf godot.zip templates.tpz tpl_tmp
           godot --version
 
-      - name: Generate Android Debug Keystore & Godot Editor Settings
+      - name: Configure stable release signing or development signing
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set -e
           mkdir -p "${HOME}/.android" "${HOME}/.config/godot"
-          KEYSTORE="${HOME}/.android/debug.keystore"
-          if [ ! -f "$KEYSTORE" ]; then
+          if [[ -n "${ANDROID_RELEASE_KEYSTORE_BASE64}" && -n "${ANDROID_RELEASE_KEYSTORE_PASSWORD}" && -n "${ANDROID_RELEASE_KEY_ALIAS}" && -n "${ANDROID_RELEASE_KEY_PASSWORD}" ]]; then
+            KEYSTORE="${HOME}/.android/sanaa-release.keystore"
+            printf '%s' "${ANDROID_RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE}"
+            test -s "${KEYSTORE}"
+            python3 - <<'PY'
+          from pathlib import Path
+          import os
+          path = Path("export_presets.cfg")
+          text = path.read_text(encoding="utf-8")
+          replacements = {
+              'keystore/release=""': f'keystore/release="{os.environ["HOME"]}/.android/sanaa-release.keystore"',
+              'keystore/release_user=""': f'keystore/release_user="{os.environ["ANDROID_RELEASE_KEY_ALIAS"]}"',
+              'keystore/release_password=""': f'keystore/release_password="{os.environ["ANDROID_RELEASE_KEY_PASSWORD"]}"',
+          }
+          for old, new in replacements.items():
+              if old not in text:
+                  raise SystemExit(f"Missing expected export setting: {old}")
+              text = text.replace(old, new, 1)
+          path.write_text(text, encoding="utf-8")
+          PY
+            echo "BUILD_MODE=release" >> "$GITHUB_ENV"
+            echo "Using configured persistent Android release key."
+          else
+            KEYSTORE="${HOME}/.android/debug.keystore"
             keytool -genkeypair -v \
               -keystore "$KEYSTORE" \
               -storepass android \
@@ -63,53 +90,64 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Ali Salah,O=SanaaGTA,C=YE"
+              -dname "CN=SanaaGTA Development,O=SanaaGTA,C=YE"
+            sed -i "s|keystore/debug=\"\"|keystore/debug=\"$KEYSTORE\"|g" export_presets.cfg
+            echo "BUILD_MODE=debug" >> "$GITHUB_ENV"
+            echo "::warning::Release signing secrets are not configured. APK will be uploaded as a development artifact only; no public release will be created."
           fi
+
           cat << EOF > "${HOME}/.config/godot/editor_settings-4.tres"
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
           export/android/android_sdk_path = "${ANDROID_HOME}"
           export/android/java_sdk_path = "${JAVA_HOME}"
-          export/android/debug_keystore = "${KEYSTORE}"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
           EOF
-          sed -i "s|keystore/debug=\"\"|keystore/debug=\"${KEYSTORE}\"|g" export_presets.cfg
 
       - name: Import Assets & Export ARM64 Android APK
         run: |
           set -e
           mkdir -p build
-          # Godot 4.3 headless import pass (generates .godot/imported textures/fonts for Android)
           godot --headless --verbose --import 2>&1 | tee import.log
-          # Fail fast if ANY GDScript parse/compile error occurs!
           if grep -q "SCRIPT ERROR:" import.log; then
             echo "::error::GDScript compile/parse errors detected!"
             grep -A 2 "SCRIPT ERROR:" import.log
             exit 1
           fi
-          # Export ARM64 APK
-          godot --headless --verbose --export-debug "Android" build/SanaaGTA-arm64.apk 2>&1 | tee export.log
+
+          if [[ "$BUILD_MODE" == "release" ]]; then
+            godot --headless --verbose --export-release "Android" build/SanaaGTA-arm64.apk 2>&1 | tee export.log
+          else
+            godot --headless --verbose --export-debug "Android" build/SanaaGTA-arm64.apk 2>&1 | tee export.log
+          fi
+
           if grep -q "SCRIPT ERROR:" export.log; then
             echo "::error::GDScript compile/parse errors detected during export!"
             grep -A 2 "SCRIPT ERROR:" export.log
             exit 1
           fi
-          ls -lh build/SanaaGTA-arm64.apk
           test -s build/SanaaGTA-arm64.apk
+          "${ANDROID_HOME}/build-tools/34.0.0/aapt" dump badging build/SanaaGTA-arm64.apk > build/apk-metadata.txt
+          grep -F "package: name='com.alisalah.sanaagta' versionCode='5' versionName='1.2.2'" build/apk-metadata.txt
+          ls -lh build/SanaaGTA-arm64.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SanaaGTA-arm64-apk
+          name: SanaaGTA-arm64-v1.2.2-${{ env.BUILD_MODE }}
           path: build/SanaaGTA-arm64.apk
 
       - name: Publish GitHub Release with Direct APK Download
+        if: env.BUILD_MODE == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          VERSION="$(sed -n 's/^version/name="\([^"]*\)"/\1/p' export_presets.cfg)"
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Increment version/name and version/code before publishing."
+            exit 1
+          fi
           gh release create "$TAG" build/SanaaGTA-arm64.apk \
             --title "صنعاء GTA 3D ($TAG)" \
             --notes "نسخة Android ARM64 مبنية بمحرك Godot 4.3 — حزمة com.alisalah.sanaagta" \
