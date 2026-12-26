@@ -153,7 +153,7 @@ func _physics_process(delta: float) -> void:
 		brk = maxf(brk, 22.0)
 		is_drifting = true
 		for rw in rear_wheels:
-			rw.wheel_friction_slip = 0.82
+			rw.wheel_friction_slip = 0.72
 	else:
 		is_drifting = false
 		for rw in rear_wheels:
@@ -220,6 +220,10 @@ func _add_vehicle_exterior_details(
 	var plate_mat := _make_mat(Color(0.92, 0.94, 0.92), 0.35, 0.12)
 	_add_box(body, Vector3(0.48, 0.14, 0.025), Vector3(0.0, 0.88, front_z + 0.12), plate_mat)
 	_add_box(body, Vector3(0.48, 0.14, 0.025), Vector3(0.0, 0.86, rear_z - 0.09), plate_mat)
+	for side in [-1.0, 1.0]:
+		_add_box(body, Vector3(0.28, 0.16, 0.035), Vector3(side * (body_width * 0.36), 1.07, front_z + 0.12), mat_head)
+		_add_box(body, Vector3(0.25, 0.18, 0.035), Vector3(side * (body_width * 0.39), 1.04, rear_z - 0.10), mat_brake)
+		_add_box(body, Vector3(0.12, 0.12, 0.025), Vector3(side * (body_width * 0.39), 0.88, rear_z - 0.10), mat_reverse)
 
 	# Mirrors, handles and side trim are repeated on both sides.
 	for side in [-1.0, 1.0]:
@@ -460,6 +464,17 @@ func _build_chassis_and_wheels(vid: String) -> void:
 		rim.mesh = rc
 		rim.rotation.z = PI * 0.5
 		wh.add_child(rim)
+
+		var hub := MeshInstance3D.new()
+		var hub_mesh := CylinderMesh.new()
+		hub_mesh.top_radius = wr * 0.20
+		hub_mesh.bottom_radius = wr * 0.20
+		hub_mesh.height = 0.35
+		hub_mesh.radial_segments = 20
+		hub_mesh.material = mat_chrome
+		hub.mesh = hub_mesh
+		hub.rotation.z = PI * 0.5
+		wh.add_child(hub)
 
 		add_child(wh)
 		if is_front:
