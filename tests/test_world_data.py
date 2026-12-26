@@ -48,6 +48,19 @@ class SanaWorldDataTests(unittest.TestCase):
         self.assertLessEqual(abs(float(spawn["x"])), float(meta["boundX"]))
         self.assertLessEqual(abs(float(spawn["z"])), float(meta["boundZ"]))
 
+    def test_traffic_routes_are_available_inside_playable_world(self):
+        meta = self.data["meta"]
+        bound_x = float(meta["boundX"])
+        bound_z = float(meta["boundZ"])
+        valid = [
+            path for path in self.data["trafficPaths"]
+            if len(path) >= 3 and all(
+                abs(float(point[0])) <= bound_x and abs(float(point[1])) <= bound_z
+                for point in path
+            )
+        ]
+        self.assertGreaterEqual(len(valid), 15)
+
 
 class PhotoAttributionTests(unittest.TestCase):
     def test_each_photo_has_reuse_license_and_source(self):
