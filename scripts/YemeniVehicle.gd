@@ -499,3 +499,33 @@ func _build_chassis_and_wheels(vid: String) -> void:
 	headlight_r.position = Vector3(0.66, 1.06, 2.35)
 	headlight_r.rotation_degrees = Vector3(-6.0, 180.0, 0.0)
 	add_child(headlight_r)
+
+	# Replace the placeholder box body with a licensed, real-scale glTF vehicle
+	# whenever its model was downloaded by CI. Physics chassis/wheels remain
+	# VehicleBody3D + VehicleWheel3D and are independent from the render asset.
+	var imported_path := "res://assets/models/sanaa_pickup.glb"
+	match vid:
+		"habba":
+			imported_path = "res://assets/models/sanaa_suv.glb"
+		"taxi":
+			imported_path = "res://assets/models/sanaa_sedan.glb"
+		"bus":
+			imported_path = "res://assets/models/sanaa_van.glb"
+	if ResourceLoader.exists(imported_path):
+		var imported_scene := ResourceLoader.load(imported_path) as PackedScene
+		if imported_scene != null:
+			var imported_model := imported_scene.instantiate() as Node3D
+			if imported_model != null:
+				imported_model.rotation.y = PI
+				add_child(imported_model)
+				body.visible = false
+				_hide_imported_wheel_meshes(imported_model)
+
+func _hide_imported_wheel_meshes(node: Node) -> void:
+	for child in node.get_children():
+		if child is Node3D:
+			var node_name := str(child.name).to_lower()
+			if "wheel" in node_name or "tire" in node_name or "rim" in node_name:
+				child.visible = false
+				continue
+		_hide_imported_wheel_meshes(child)
