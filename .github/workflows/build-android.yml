@@ -148,6 +148,10 @@ jobs:
             exit 1
           fi
 
+          # Exercise VehicleBody3D physics on a real test floor and require measurable forward movement.
+          godot --headless --path . --script res://tests/vehicle_drive_smoke.gd --verbose 2>&1 | tee vehicle-drive.log
+          grep -F "VEHICLE_DRIVE_SMOKE: PASS" vehicle-drive.log
+
           if [[ "$BUILD_MODE" == "release" ]]; then
             godot --headless --verbose --export-release "Android" build/SanaaGTA-arm64.apk 2>&1 | tee export.log
           else
