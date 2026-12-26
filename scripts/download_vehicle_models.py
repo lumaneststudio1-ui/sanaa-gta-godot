@@ -7,8 +7,10 @@ The downloader accepts only GLB binaries (glTF magic) and fails closed if any mo
 from __future__ import annotations
 
 import json
+import struct
 import sys
 import time
+from hashlib import sha256
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -29,8 +31,17 @@ def download_model(slug: str) -> bytes:
         raise RuntimeError(f"Model is larger than {MAX_BYTES} bytes: {slug}")
     if not final_url.startswith("https://"):
         raise RuntimeError(f"Non-HTTPS download target: {final_url}")
-    if not data.startswith(b"glTF"):
-        raise RuntimeError(f"Download did not return a GLB binary: {slug}")
+    if len(data) < 20 or not data.startswith(b"glTF"):
+        raise RuntimeError(f"Download did not return a complete GLB binary: {slug}")
+    version, declared_length = struct.unpack_from("<II", data, 4)
+    if version != 2 or declared_length != len(data):
+        raise RuntimeError(
+            f"Invalid GLB header for {slug}: version={version}, "
+            f"declared={declared_length}, actual={len(data)}"
+        )
+    first_chunk_length, first_chunk_type = struct.unpack_from("<II", data, 12)
+    if first_chunk_type != 0x4E4F534A or first_chunk_length < 2 or 20 + first_chunk_length > len(data):
+        raise RuntimeError(f"GLB has no valid JSON chunk: {slug}")
     return data
 
 
@@ -38,14 +49,19 @@ def main() -> int:
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     records = json.loads(MANIFEST.read_text(encoding="utf-8"))
     downloaded = 0
+    hashes: set[str] = set()
     for record in records:
         destination = MODEL_DIR / record["file"]
         error = None
         for attempt in range(3):
             try:
                 data = download_model(record["slug"])
+                digest = sha256(data).hexdigest()
+                if digest in hashes:
+                    raise RuntimeError("Duplicate GLB payload; refusing to package repeated vehicle geometry.")
+                hashes.add(digest)
                 destination.write_bytes(data)
-                print(f"Downloaded {record['file']}: {len(data):,} bytes ({record['license']})")
+                print(f"Downloaded {record['file']}: {len(data):,} bytes, SHA256 {digest} ({record['license']})")
                 downloaded += 1
                 error = None
                 break
