@@ -92,6 +92,24 @@ func _build_car_mesh(seed_idx: int, glass_mat: Material, head_mat: Material, tai
 	var is_pickup := not is_bus and seed_idx % 6 == 2
 
 	var body_color: Color = COLORS[0] if is_taxi else COLORS[(seed_idx * 3 + 1) % COLORS.size()]
+	var imported_path := "res://assets/models/sanaa_van.glb" if is_bus else (
+		"res://assets/models/sanaa_pickup.glb" if is_pickup else (
+			"res://assets/models/sanaa_sedan.glb" if is_taxi else "res://assets/models/sanaa_suv.glb"
+		)
+	)
+	if ResourceLoader.exists(imported_path):
+		var imported_scene := ResourceLoader.load(imported_path) as PackedScene
+		if imported_scene != null:
+			var imported_model := imported_scene.instantiate() as Node3D
+			if imported_model != null:
+				# glTF assets face -Z; the game traffic convention faces +Z.
+				imported_model.rotation.y = PI
+				root.add_child(imported_model)
+				if is_taxi:
+					var roof_sign_mat := _make_mat(Color(0.98, 0.76, 0.035), 0.3, 0.08)
+					_box(root, Vector3(0.62, 0.16, 0.25), Vector3(0.0, 1.72, 0.05), roof_sign_mat)
+				return root
+
 	var body_mat := _make_mat(body_color, 0.32, 0.18)
 	var trim_mat := _make_mat(Color(0.08, 0.09, 0.10), 0.68, 0.12)
 	var chrome_mat := _make_mat(Color(0.68, 0.72, 0.76), 0.22, 0.82)
