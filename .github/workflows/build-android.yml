@@ -115,6 +115,8 @@ jobs:
           mkdir -p build
           python3 -m unittest discover -s tests -v
           python3 scripts/download_sanaa_photos.py
+          python3 scripts/download_vehicle_models.py
+          python3 -m py_compile scripts/*.py tests/*.py
           test -s assets/photos/sanaa_street.jpg
           test -s assets/photos/bab_al_yemen.jpg
           test -s assets/photos/old_city_street.jpg
