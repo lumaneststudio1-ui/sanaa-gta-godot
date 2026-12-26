@@ -15,71 +15,187 @@ const COLORS := [
 ]
 
 func setup_traffic(map_data: Dictionary) -> void:
+	cars.clear()
 	var paths: Array = map_data.get("trafficPaths", [])
-	var count := mini(18, paths.size())
+	var meta: Dictionary = map_data.get("meta", {})
+	var bound_x := float(meta.get("boundX", 860.0))
+	var bound_z := float(meta.get("boundZ", 660.0))
+	var valid_paths: Array = []
+
+	# A number of OSM-derived paths extend far outside the playable Sana'a
+	# district. Only keep complete paths within the world bounds, so vehicles
+	# actually appear on the roads the player can reach.
+	for path in paths:
+		if not path is Array or path.size() < 3:
+			continue
+		var inside := true
+		for point in path:
+			if not point is Array or point.size() < 2:
+				inside = false
+				break
+			if absf(float(point[0])) > bound_x or absf(float(point[1])) > bound_z:
+				inside = false
+				break
+		if inside:
+			valid_paths.append(path)
+
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 2026
+	rng.seed = 20261226
+	# Deterministic Fisher-Yates shuffle keeps builds reproducible but spreads
+	# traffic across the valid routes rather than always using the first paths.
+	for i in range(valid_paths.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Variant = valid_paths[i]
+		valid_paths[i] = valid_paths[j]
+		valid_paths[j] = tmp
+
+	var count := mini(18, valid_paths.size())
 
 	var glass_mat := StandardMaterial3D.new()
-	glass_mat.albedo_color = Color(0.09, 0.15, 0.23)
-	glass_mat.roughness = 0.1
-	glass_mat.metallic = 0.85
+	glass_mat.albedo_color = Color(0.045, 0.085, 0.13)
+	glass_mat.roughness = 0.16
+	glass_mat.metallic = 0.35
 
 	var head_mat := StandardMaterial3D.new()
-	head_mat.albedo_color = Color(1, 0.98, 0.88)
+	head_mat.albedo_color = Color(1.0, 0.95, 0.76)
 	head_mat.emission_enabled = true
-	head_mat.emission = Color(1, 0.94, 0.72)
+	head_mat.emission = Color(1.0, 0.83, 0.52)
+	head_mat.emission_energy_multiplier = 1.2
 
 	var tail_mat := StandardMaterial3D.new()
-	tail_mat.albedo_color = Color(0.9, 0.1, 0.1)
+	tail_mat.albedo_color = Color(0.82, 0.035, 0.025)
 	tail_mat.emission_enabled = true
-	tail_mat.emission = Color(1.0, 0.12, 0.12)
+	tail_mat.emission = Color(1.0, 0.025, 0.015)
+	tail_mat.emission_energy_multiplier = 1.0
 
 	for i in range(count):
-		var path: Array = paths[i]
-		if path.size() < 2:
-			continue
+		var path: Array = valid_paths[i]
 		var node := _build_car_mesh(i, glass_mat, head_mat, tail_mat)
 		add_child(node)
+		var seg := rng.randi_range(0, path.size() - 2)
+		var t := rng.randf()
+		var initial := Vector3(float(path[seg][0]), 0.12, float(path[seg][1]))
 		cars.append({
 			"node": node,
 			"path": path,
-			"seg": rng.randi_range(0, path.size() - 2),
-			"t": rng.randf(),
+			"seg": seg,
+			"t": t,
 			"dir": 1 if i % 2 == 0 else -1,
-			"speed": 6.5 + float(i % 5) * 1.6,
-			"pos": Vector3(float(path[0][0]), 0.12, float(path[0][1])),
+			"speed": 5.8 + float(i % 6) * 1.25,
+			"pos": initial,
 		})
 
 func _build_car_mesh(seed_idx: int, glass_mat: Material, head_mat: Material, tail_mat: Material) -> Node3D:
 	var root := Node3D.new()
-	var is_taxi := (seed_idx % 4 == 0)
-	var is_bus := (seed_idx % 5 == 1)
-	var col: Color = COLORS[0] if is_taxi else COLORS[seed_idx % COLORS.size()]
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = col
-	body_mat.roughness = 0.30
-	body_mat.metallic = 0.25
+	var is_taxi := seed_idx % 4 == 0
+	var is_bus := seed_idx % 5 == 1
+	var is_pickup := not is_bus and seed_idx % 6 == 2
+
+	var body_color: Color = COLORS[0] if is_taxi else COLORS[(seed_idx * 3 + 1) % COLORS.size()]
+	var body_mat := _make_mat(body_color, 0.32, 0.18)
+	var trim_mat := _make_mat(Color(0.08, 0.09, 0.10), 0.68, 0.12)
+	var chrome_mat := _make_mat(Color(0.68, 0.72, 0.76), 0.22, 0.82)
+	var taxi_yellow := _make_mat(Color(0.98, 0.76, 0.035), 0.28, 0.12)
 
 	if is_bus:
-		_box(root, Vector3(1.8, 1.65, 4.1), Vector3(0, 1.15, 0), body_mat)
-		var st_mat := StandardMaterial3D.new()
-		st_mat.albedo_color = Color(0.96, 0.62, 0.05)
-		_box(root, Vector3(1.84, 0.26, 4.14), Vector3(0, 0.95, 0), st_mat)
-		_box(root, Vector3(1.83, 0.55, 3.6), Vector3(0, 1.60, 0), glass_mat)
+		# Yemeni route minibus: tall cabin, segmented side windows and bumpers.
+		_box(root, Vector3(1.84, 0.76, 4.35), Vector3(0, 0.80, 0), body_mat)
+		_box(root, Vector3(1.80, 1.02, 4.10), Vector3(0, 1.57, -0.04), body_mat)
+		_box(root, Vector3(1.70, 0.11, 3.92), Vector3(0, 2.12, -0.04), trim_mat)
+		_box(root, Vector3(1.72, 0.13, 4.32), Vector3(0, 1.05, 0), taxi_yellow)
+		_box(root, Vector3(1.62, 0.62, 0.08), Vector3(0, 1.63, 2.04), glass_mat)
+		_box(root, Vector3(1.58, 0.60, 0.08), Vector3(0, 1.63, -2.06), glass_mat)
+		for side in [-1.0, 1.0]:
+			for z in [-1.45, -0.45, 0.55, 1.40]:
+				_box(root, Vector3(0.035, 0.54, 0.72), Vector3(side * 0.91, 1.66, z), glass_mat)
+			_box(root, Vector3(0.08, 0.14, 0.20), Vector3(side * 0.97, 1.42, 1.22), trim_mat)
 	else:
-		_box(root, Vector3(1.78, 0.58, 4.2), Vector3(0, 0.64, 0), body_mat)
-		_box(root, Vector3(1.56, 0.60, 1.9), Vector3(0, 1.20, -0.1), body_mat)
-		_box(root, Vector3(1.60, 0.44, 1.68), Vector3(0, 1.22, -0.1), glass_mat)
-		if is_taxi:
-			var ym := StandardMaterial3D.new()
-			ym.albedo_color = Color(0.98, 0.80, 0.09)
-			_box(root, Vector3(1.81, 0.60, 1.05), Vector3(0, 0.65, 1.56), ym)
-			_box(root, Vector3(0.50, 0.16, 0.20), Vector3(0, 1.58, 0.05), head_mat)
+		# Compact sedan / pickup proportions with separate hood, cabin and tail.
+		_box(root, Vector3(1.82, 0.50, 4.22), Vector3(0, 0.70, 0), body_mat)
+		_box(root, Vector3(1.78, 0.30, 1.18), Vector3(0, 0.94, 1.48), body_mat)
+		_box(root, Vector3(1.72, 0.28, 0.82), Vector3(0, 0.90, -1.58), body_mat)
+		_box(root, Vector3(1.56, 0.68, 1.95), Vector3(0, 1.34, -0.20), body_mat)
+		_box(root, Vector3(1.48, 0.10, 1.30), Vector3(0, 1.72, -0.24), body_mat)
+		_box(root, Vector3(1.46, 0.51, 0.075), Vector3(0, 1.39, 0.83), glass_mat)
+		_box(root, Vector3(1.42, 0.48, 0.075), Vector3(0, 1.38, -1.20), glass_mat)
+		for side in [-1.0, 1.0]:
+			_box(root, Vector3(0.035, 0.46, 0.72), Vector3(side * 0.80, 1.38, 0.20), glass_mat)
+			_box(root, Vector3(0.035, 0.44, 0.66), Vector3(side * 0.80, 1.38, -0.65), glass_mat)
+			_box(root, Vector3(0.06, 0.14, 0.20), Vector3(side * 0.94, 1.25, 0.78), trim_mat)
+			_box(root, Vector3(0.07, 0.06, 0.20), Vector3(side * 0.92, 1.08, -0.18), chrome_mat)
 
-	_box(root, Vector3(1.4, 0.18, 0.08), Vector3(0, 0.72, 2.1), head_mat)
-	_box(root, Vector3(1.4, 0.18, 0.08), Vector3(0, 0.74, -2.1), tail_mat)
+		if is_taxi:
+			_box(root, Vector3(1.86, 0.14, 2.90), Vector3(0, 0.92, 0.0), taxi_yellow)
+			_box(root, Vector3(0.54, 0.17, 0.26), Vector3(0, 1.83, -0.08), taxi_yellow)
+		elif is_pickup:
+			# Open utility bed, common among pickups and 4x4s in Yemen.
+			_box(root, Vector3(1.66, 0.10, 1.18), Vector3(0, 1.00, -1.45), trim_mat)
+			_box(root, Vector3(0.10, 0.40, 1.26), Vector3(-0.82, 1.18, -1.46), body_mat)
+			_box(root, Vector3(0.10, 0.40, 1.26), Vector3(0.82, 1.18, -1.46), body_mat)
+
+	# Shared bumpers, grille, lights, plates and four physical-looking wheel meshes.
+	var front_z := 2.16 if is_bus else 2.15
+	var rear_z := -2.22 if is_bus else -2.16
+	_box(root, Vector3(1.84, 0.18, 0.16), Vector3(0, 0.66, front_z), trim_mat)
+	_box(root, Vector3(1.84, 0.16, 0.16), Vector3(0, 0.64, rear_z), trim_mat)
+	_box(root, Vector3(0.70, 0.25, 0.045), Vector3(0, 0.88, front_z + 0.09), trim_mat)
+	_box(root, Vector3(0.48, 0.12, 0.03), Vector3(0, 0.86, front_z + 0.12), chrome_mat)
+	for side in [-1.0, 1.0]:
+		_box(root, Vector3(0.28, 0.16, 0.05), Vector3(side * 0.65, 0.97, front_z + 0.09), head_mat)
+		_box(root, Vector3(0.26, 0.17, 0.05), Vector3(side * 0.66, 0.95, rear_z - 0.08), tail_mat)
+		_box(root, Vector3(0.12, 0.12, 0.035), Vector3(side * 0.66, 0.77, rear_z - 0.09), head_mat)
+
+	var tire_mat := _make_mat(Color(0.045, 0.05, 0.055), 0.9, 0.02)
+	var rim_mat := _make_mat(Color(0.62, 0.66, 0.70), 0.24, 0.86)
+	var wheel_radius := 0.37 if is_bus else (0.43 if is_pickup else 0.36)
+	var wheel_z := 1.48 if is_bus else 1.36
+	for side in [-1.0, 1.0]:
+		for z_sign in [-1.0, 1.0]:
+			var wheel := Node3D.new()
+			wheel.position = Vector3(side * 0.94, wheel_radius, z_sign * wheel_z)
+			root.add_child(wheel)
+
+			var tire := MeshInstance3D.new()
+			var tire_mesh := CylinderMesh.new()
+			tire_mesh.top_radius = wheel_radius
+			tire_mesh.bottom_radius = wheel_radius
+			tire_mesh.height = 0.30
+			tire_mesh.radial_segments = 24
+			tire_mesh.material = tire_mat
+			tire.mesh = tire_mesh
+			tire.rotation.z = PI * 0.5
+			wheel.add_child(tire)
+
+			var rim := MeshInstance3D.new()
+			var rim_mesh := CylinderMesh.new()
+			rim_mesh.top_radius = wheel_radius * 0.56
+			rim_mesh.bottom_radius = wheel_radius * 0.56
+			rim_mesh.height = 0.32
+			rim_mesh.radial_segments = 18
+			rim_mesh.material = rim_mat
+			rim.mesh = rim_mesh
+			rim.rotation.z = PI * 0.5
+			wheel.add_child(rim)
+
+			var hub := MeshInstance3D.new()
+			var hub_mesh := CylinderMesh.new()
+			hub_mesh.top_radius = wheel_radius * 0.18
+			hub_mesh.bottom_radius = wheel_radius * 0.18
+			hub_mesh.height = 0.34
+			hub_mesh.radial_segments = 14
+			hub_mesh.material = chrome_mat
+			hub.mesh = hub_mesh
+			hub.rotation.z = PI * 0.5
+			wheel.add_child(hub)
+
 	return root
+
+func _make_mat(col: Color, rough: float = 0.28, metal: float = 0.25) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metal
+	return m
 
 func _box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
@@ -102,7 +218,8 @@ func update_traffic(delta: float, player_pos: Vector3) -> void:
 
 		var cur_pos: Vector3 = car["pos"]
 		var pdist_sq := cur_pos.distance_squared_to(player_pos)
-		var speed_mul := 0.15 if pdist_sq < 140.0 else 1.0
+		# A gentle slowdown when close, avoiding obvious collisions and reducing load.
+		var speed_mul := 0.28 if pdist_sq < 225.0 else 1.0
 
 		var t: float = car["t"] + ((float(car["speed"]) * speed_mul * delta) / seg_len) * float(car["dir"])
 		if t >= 1.0:
