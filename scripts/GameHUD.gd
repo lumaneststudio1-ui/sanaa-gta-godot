@@ -1,0 +1,672 @@
+extends CanvasLayer
+class_name GameHUD
+
+signal start_game_pressed(vehicle_idx: int)
+signal vehicle_selected(vehicle_idx: int)
+signal time_toggle_pressed
+signal camera_toggle_pressed
+signal sound_toggle_pressed
+signal teleport_requested(pos: Vector3, rot_y: float, label: String)
+signal waypoint_requested(pos: Vector3, label: String)
+signal waypoint_cleared
+
+# Live multi-touch + keyboard control outputs read by Main.gd
+var throttle: float = 0.0
+var brake_val: float = 0.0
+var steer_val: float = 0.0
+var handbrake: bool = false
+var boost: bool = false
+var horn: bool = false
+
+# Multi-touch finger assignment map: finger_index -> action_name
+var _finger_actions: Dictionary = {}
+var _wheel_finger: int = -1
+var _wheel_steer: float = 0.0
+var _steer_mode_wheel: bool = true
+
+var _map_data: Dictionary = {}
+var _selected_splash_idx: int = 0
+
+# UI references
+var minimap: MinimapControl
+var full_map: MinimapControl
+var lbl_street: Label
+var lbl_area: Label
+var lbl_speed: Label
+var lbl_gear: Label
+var lbl_wp: Label
+var lbl_toast: Label
+var rpm_bar: ColorRect
+var turbo_bar: ColorRect
+var btn_time: Button
+var btn_sound: Button
+var btn_steer_mode: Button
+
+var wheel_panel: Control
+var wheel_sprite: TextureRect
+var arrows_box: HBoxContainer
+var ctrl_left: PanelContainer
+var ctrl_right: PanelContainer
+var ctrl_gas: PanelContainer
+var ctrl_brake: PanelContainer
+var ctrl_drift: PanelContainer
+var ctrl_boost: PanelContainer
+var ctrl_horn: PanelContainer
+
+var splash_panel: ColorRect
+var garage_panel: ColorRect
+var map_panel: ColorRect
+var _toast_timer: float = 0.0
+
+func setup_hud(map_data: Dictionary) -> void:
+	_map_data = map_data
+	_build_top_hud()
+	_build_touch_controls()
+	_build_toast()
+	_build_garage_modal()
+	_build_map_modal()
+	_build_splash()
+
+func _make_panel_style(bg: Color, border_col: Color = Color(1, 1, 1, 0.18), radius: int = 12, bw: int = 2) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border_col
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
+func _make_btn(text: String, bg: Color, min_sz: Vector2, font_sz: int = 16) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_sz
+	b.add_theme_font_size_override("font_size", font_sz)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_stylebox_override("normal", _make_panel_style(bg, Color(1, 1, 1, 0.22), 10, 1))
+	b.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.12), Color(0.98, 0.75, 0.14), 10, 2))
+	b.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.15), Color(0.98, 0.75, 0.14), 10, 2))
+	return b
+
+func _make_touch_pad(title: String, bg: Color, border_col: Color, sz: Vector2, font_sz: int = 18) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size = sz
+	pc.add_theme_stylebox_override("panel", _make_panel_style(bg, border_col, 16, 2))
+	var lbl := Label.new()
+	lbl.text = title
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_color_override("font_color", Color.WHITE)
+	pc.add_child(lbl)
+	return pc
+
+func _build_top_hud() -> void:
+	var root := MarginContainer.new()
+	root.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	root.add_theme_constant_override("margin_left", 18)
+	root.add_theme_constant_override("margin_right", 18)
+	root.add_theme_constant_override("margin_top", 12)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	var hbox := HBoxContainer.new()
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox.add_theme_constant_override("separation", 12)
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hbox)
+
+	# LEFT SIDE: Toolbar + Speedometer neatly stacked vertically (ZERO overlap!)
+	var left_col := VBoxContainer.new()
+	left_col.add_theme_constant_override("separation", 8)
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(left_col)
+
+	var toolbar := HBoxContainer.new()
+	toolbar.add_theme_constant_override("separation", 6)
+	left_col.add_child(toolbar)
+
+	var btn_car := _make_btn("السيارات", Color(0.76, 0.44, 0.05, 0.90), Vector2(88, 42), 15)
+	btn_car.pressed.connect(func(): _open_modal(garage_panel))
+	toolbar.add_child(btn_car)
+
+	var btn_map := _make_btn("الخريطة", Color(0.08, 0.13, 0.22, 0.85), Vector2(80, 42), 15)
+	btn_map.pressed.connect(_open_full_map)
+	toolbar.add_child(btn_map)
+
+	btn_time = _make_btn("نهار", Color(0.08, 0.13, 0.22, 0.85), Vector2(64, 42), 15)
+	btn_time.pressed.connect(func(): time_toggle_pressed.emit())
+	toolbar.add_child(btn_time)
+
+	var btn_cam := _make_btn("كاميرا", Color(0.08, 0.13, 0.22, 0.85), Vector2(68, 42), 15)
+	btn_cam.pressed.connect(func(): camera_toggle_pressed.emit())
+	toolbar.add_child(btn_cam)
+
+	btn_sound = _make_btn("صوت", Color(0.08, 0.13, 0.22, 0.85), Vector2(58, 42), 15)
+	btn_sound.pressed.connect(func(): sound_toggle_pressed.emit())
+	toolbar.add_child(btn_sound)
+
+	# Speedometer card right under toolbar
+	var speed_panel := PanelContainer.new()
+	speed_panel.custom_minimum_size = Vector2(165, 68)
+	speed_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	speed_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.09, 0.16, 0.82), Color(1, 1, 1, 0.16), 12, 1))
+	left_col.add_child(speed_panel)
+
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 4)
+	speed_panel.add_child(sv)
+
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 10)
+	sv.add_child(sh)
+
+	lbl_speed = Label.new()
+	lbl_speed.text = "0"
+	lbl_speed.add_theme_font_size_override("font_size", 28)
+	lbl_speed.add_theme_color_override("font_color", Color.WHITE)
+	sh.add_child(lbl_speed)
+
+	var unit_lbl := Label.new()
+	unit_lbl.text = "كم/س"
+	unit_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	unit_lbl.add_theme_font_size_override("font_size", 13)
+	unit_lbl.add_theme_color_override("font_color", Color(0.8, 0.84, 0.9))
+	sh.add_child(unit_lbl)
+
+	var spc := Control.new()
+	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sh.add_child(spc)
+
+	lbl_gear = Label.new()
+	lbl_gear.text = "N"
+	lbl_gear.add_theme_font_size_override("font_size", 20)
+	lbl_gear.add_theme_color_override("font_color", Color(0.98, 0.75, 0.14))
+	sh.add_child(lbl_gear)
+
+	var rpm_bg := ColorRect.new()
+	rpm_bg.custom_minimum_size = Vector2(140, 5)
+	rpm_bg.color = Color(1, 1, 1, 0.15)
+	sv.add_child(rpm_bg)
+	rpm_bar = ColorRect.new()
+	rpm_bar.size = Vector2(28, 5)
+	rpm_bar.color = Color(0.22, 0.78, 0.96)
+	rpm_bg.add_child(rpm_bar)
+
+	var t_bg := ColorRect.new()
+	t_bg.custom_minimum_size = Vector2(140, 5)
+	t_bg.color = Color(1, 1, 1, 0.15)
+	sv.add_child(t_bg)
+	turbo_bar = ColorRect.new()
+	turbo_bar.size = Vector2(140, 5)
+	turbo_bar.color = Color(0.96, 0.62, 0.08)
+	t_bg.add_child(turbo_bar)
+
+	# CENTER: Street Name & District GTA Banner
+	var center_box := VBoxContainer.new()
+	center_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	center_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(center_box)
+
+	var loc_panel := PanelContainer.new()
+	loc_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	loc_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.09, 0.16, 0.80), Color(0.96, 0.62, 0.08, 0.85), 12, 2))
+	center_box.add_child(loc_panel)
+
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 1)
+	loc_panel.add_child(lv)
+
+	lbl_street = Label.new()
+	lbl_street.text = "شارع الزبيري"
+	lbl_street.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_street.add_theme_font_size_override("font_size", 18)
+	lbl_street.add_theme_color_override("font_color", Color.WHITE)
+	lv.add_child(lbl_street)
+
+	lbl_area = Label.new()
+	lbl_area.text = "قرب ميدان التحرير • وسط صنعاء"
+	lbl_area.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_area.add_theme_font_size_override("font_size", 12)
+	lbl_area.add_theme_color_override("font_color", Color(0.82, 0.86, 0.92))
+	lv.add_child(lbl_area)
+
+	lbl_wp = Label.new()
+	lbl_wp.visible = false
+	lbl_wp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_wp.add_theme_font_size_override("font_size", 12)
+	lbl_wp.add_theme_color_override("font_color", Color(0.98, 0.78, 0.16))
+	lv.add_child(lbl_wp)
+
+	# RIGHT SIDE: Satellite GTA Minimap Radar (clickable to open Full Map!)
+	var map_btn_wrap := PanelContainer.new()
+	map_btn_wrap.custom_minimum_size = Vector2(146, 146)
+	map_btn_wrap.add_theme_stylebox_override("panel", _make_panel_style(Color(0.05, 0.08, 0.14), Color(0.96, 0.62, 0.08), 14, 2))
+	hbox.add_child(map_btn_wrap)
+
+	minimap = MinimapControl.new()
+	minimap.custom_minimum_size = Vector2(138, 138)
+	minimap.setup(_map_data, false)
+	map_btn_wrap.add_child(minimap)
+
+	var radar_tap := Button.new()
+	radar_tap.flat = true
+	radar_tap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	radar_tap.pressed.connect(_open_full_map)
+	minimap.add_child(radar_tap)
+
+func _build_touch_controls() -> void:
+	# Bottom Left: Interactive Steering Wheel (+ switch to Arrows)
+	var left_anchor := VBoxContainer.new()
+	left_anchor.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	left_anchor.offset_left = 24
+	left_anchor.offset_bottom = -20
+	left_anchor.offset_top = -230
+	left_anchor.offset_right = 230
+	left_anchor.alignment = BoxContainer.ALIGNMENT_END
+	left_anchor.add_theme_constant_override("separation", 8)
+	add_child(left_anchor)
+
+	btn_steer_mode = _make_btn("تبديل: أسهم", Color(0.08, 0.13, 0.22, 0.75), Vector2(108, 32), 13)
+	btn_steer_mode.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	btn_steer_mode.pressed.connect(_toggle_steer_mode)
+	left_anchor.add_child(btn_steer_mode)
+
+	wheel_panel = Control.new()
+	wheel_panel.custom_minimum_size = Vector2(164, 164)
+	wheel_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_anchor.add_child(wheel_panel)
+
+	wheel_sprite = TextureRect.new()
+	wheel_sprite.texture = load("res://assets/textures/steering_wheel.png")
+	wheel_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wheel_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	wheel_sprite.size = Vector2(164, 164)
+	wheel_sprite.pivot_offset = Vector2(82, 82)
+	wheel_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wheel_panel.add_child(wheel_sprite)
+
+	arrows_box = HBoxContainer.new()
+	arrows_box.visible = false
+	arrows_box.add_theme_constant_override("separation", 12)
+	left_anchor.add_child(arrows_box)
+
+	ctrl_left = _make_touch_pad("◀", Color(0.08, 0.13, 0.22, 0.72), Color(1, 1, 1, 0.28), Vector2(84, 84), 28)
+	ctrl_right = _make_touch_pad("▶", Color(0.08, 0.13, 0.22, 0.72), Color(1, 1, 1, 0.28), Vector2(84, 84), 28)
+	arrows_box.add_child(ctrl_left)
+	arrows_box.add_child(ctrl_right)
+
+	# Bottom Right: Auxiliary row (Horn, Turbo, Drift) + Realistic Pedals (Brake/R, Gas)
+	var right_anchor := VBoxContainer.new()
+	right_anchor.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	right_anchor.offset_right = -24
+	right_anchor.offset_bottom = -20
+	right_anchor.offset_left = -280
+	right_anchor.offset_top = -230
+	right_anchor.alignment = BoxContainer.ALIGNMENT_END
+	right_anchor.add_theme_constant_override("separation", 10)
+	add_child(right_anchor)
+
+	var aux_row := HBoxContainer.new()
+	aux_row.alignment = BoxContainer.ALIGNMENT_END
+	aux_row.add_theme_constant_override("separation", 8)
+	right_anchor.add_child(aux_row)
+
+	ctrl_horn = _make_touch_pad("بوري", Color(0.12, 0.18, 0.28, 0.75), Color(1, 1, 1, 0.25), Vector2(66, 46), 14)
+	ctrl_boost = _make_touch_pad("تيربو", Color(0.82, 0.44, 0.04, 0.78), Color(0.98, 0.78, 0.18, 0.8), Vector2(74, 46), 14)
+	ctrl_drift = _make_touch_pad("جلنط", Color(0.04, 0.46, 0.72, 0.78), Color(0.35, 0.78, 0.98, 0.8), Vector2(74, 46), 14)
+	aux_row.add_child(ctrl_horn)
+	aux_row.add_child(ctrl_boost)
+	aux_row.add_child(ctrl_drift)
+
+	var pedal_row := HBoxContainer.new()
+	pedal_row.alignment = BoxContainer.ALIGNMENT_END
+	pedal_row.add_theme_constant_override("separation", 14)
+	right_anchor.add_child(pedal_row)
+
+	ctrl_brake = _make_touch_pad("فرامل\nR", Color(0.76, 0.16, 0.16, 0.76), Color(0.98, 0.45, 0.45, 0.8), Vector2(88, 92), 16)
+	ctrl_gas = _make_touch_pad("بنزين", Color(0.06, 0.62, 0.42, 0.78), Color(0.28, 0.90, 0.66, 0.85), Vector2(84, 128), 18)
+	pedal_row.add_child(ctrl_brake)
+	pedal_row.add_child(ctrl_gas)
+
+func _toggle_steer_mode() -> void:
+	_steer_mode_wheel = not _steer_mode_wheel
+	wheel_panel.visible = _steer_mode_wheel
+	arrows_box.visible = not _steer_mode_wheel
+	btn_steer_mode.text = "تبديل: أسهم" if _steer_mode_wheel else "تبديل: دركسون"
+	_wheel_finger = -1
+	_wheel_steer = 0.0
+
+func _build_toast() -> void:
+	lbl_toast = Label.new()
+	lbl_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	lbl_toast.offset_top = -62
+	lbl_toast.offset_bottom = -24
+	lbl_toast.offset_left = -220
+	lbl_toast.offset_right = 220
+	lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_toast.add_theme_font_size_override("font_size", 16)
+	lbl_toast.add_theme_color_override("font_color", Color(1.0, 0.95, 0.76))
+	lbl_toast.add_theme_stylebox_override("normal", _make_panel_style(Color(0.05, 0.08, 0.15, 0.92), Color(0.96, 0.62, 0.08, 0.8), 18, 2))
+	lbl_toast.visible = false
+	add_child(lbl_toast)
+
+func show_toast(msg: String) -> void:
+	if lbl_toast == null:
+		return
+	lbl_toast.text = msg
+	lbl_toast.visible = true
+	_toast_timer = 2.4
+
+func _build_garage_modal() -> void:
+	garage_panel = ColorRect.new()
+	garage_panel.color = Color(0.02, 0.04, 0.09, 0.82)
+	garage_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	garage_panel.visible = false
+	add_child(garage_panel)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	garage_panel.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(620, 380)
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.09, 0.16, 0.96), Color(0.96, 0.62, 0.08, 0.7), 18, 2))
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "معرض سيارات صنعاء"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 22)
+	head.add_child(title)
+	var close_btn := _make_btn("إغلاق", Color(0.22, 0.28, 0.38), Vector2(80, 38), 15)
+	close_btn.pressed.connect(func(): garage_panel.visible = false)
+	head.add_child(close_btn)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	vb.add_child(grid)
+
+	for i in range(YemeniVehicle.CATALOG.size()):
+		var v: Dictionary = YemeniVehicle.CATALOG[i]
+		var txt := "%s\n%s\nالسرعة: %d كم/س" % [v["name"], v["tagline"], int(v["max_kmh"])]
+		var b := _make_btn(txt, Color(0.12, 0.17, 0.27), Vector2(280, 118), 15)
+		var idx := i
+		b.pressed.connect(func():
+			vehicle_selected.emit(idx)
+			garage_panel.visible = false
+		)
+		grid.add_child(b)
+
+func _build_map_modal() -> void:
+	map_panel = ColorRect.new()
+	map_panel.color = Color(0.02, 0.04, 0.09, 0.86)
+	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map_panel.visible = false
+	add_child(map_panel)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	map_panel.add_child(margin)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.09, 0.16, 0.96), Color(0.96, 0.62, 0.08, 0.7), 18, 2))
+	margin.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	card.add_child(vb)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "خريطة وسط صنعاء الحقيقية — اضغط للتوجيه أو اختر معلماً للانتقال"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 18)
+	head.add_child(title)
+
+	var clear_btn := _make_btn("إلغاء المسار", Color(0.25, 0.20, 0.12), Vector2(100, 36), 14)
+	clear_btn.pressed.connect(func(): waypoint_cleared.emit())
+	head.add_child(clear_btn)
+
+	var close_btn := _make_btn("إغلاق", Color(0.22, 0.28, 0.38), Vector2(76, 36), 14)
+	close_btn.pressed.connect(func(): map_panel.visible = false)
+	head.add_child(close_btn)
+
+	var body_h := HBoxContainer.new()
+	body_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_h.add_theme_constant_override("separation", 12)
+	vb.add_child(body_h)
+
+	full_map = MinimapControl.new()
+	full_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	full_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	full_map.setup(_map_data, true)
+	full_map.map_tapped.connect(func(wpos: Vector3):
+		waypoint_requested.emit(wpos, "نقطة مخصصة في صنعاء")
+	)
+	body_h.add_child(full_map)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(310, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_h.add_child(scroll)
+
+	var lm_list := VBoxContainer.new()
+	lm_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lm_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(lm_list)
+
+	for lm in _map_data.get("landmarks", []):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		lm_list.add_child(row)
+
+		var nm := Label.new()
+		nm.text = str(lm["n"])
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.add_theme_font_size_override("font_size", 14)
+		row.add_child(nm)
+
+		var pos := Vector3(float(lm["tx"]), 0.85, float(lm["tz"]))
+		var rot := float(lm["ta"])
+		var label_str := str(lm["n"])
+
+		var b_gps := _make_btn("مسار", Color(0.08, 0.32, 0.48), Vector2(56, 32), 13)
+		b_gps.pressed.connect(func():
+			waypoint_requested.emit(pos, label_str)
+			map_panel.visible = false
+		)
+		row.add_child(b_gps)
+
+		var b_go := _make_btn("انتقال", Color(0.80, 0.48, 0.06), Vector2(60, 32), 13)
+		b_go.pressed.connect(func():
+			teleport_requested.emit(pos, rot, label_str)
+			map_panel.visible = false
+		)
+		row.add_child(b_go)
+
+func _build_splash() -> void:
+	splash_panel = ColorRect.new()
+	splash_panel.color = Color(0.03, 0.05, 0.10, 0.80)
+	splash_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(splash_panel)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	splash_panel.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(720, 360)
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.09, 0.16, 0.95), Color(0.96, 0.62, 0.08, 0.85), 20, 2))
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var title := Label.new()
+	title.text = "صنعاء GTA 3D — إصدار Godot 4 الواقعي"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color(0.98, 0.78, 0.16))
+	vb.add_child(title)
+
+	var desc := Label.new()
+	desc.text = "فيزياء سيارات حقيقية بنظام تعليق 4 عجلات في شوارع وسط صنعاء الحقيقية (الزبيري، التحرير، السايلة، باب اليمن)"
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.add_theme_font_size_override("font_size", 14)
+	desc.add_theme_color_override("font_color", Color(0.82, 0.86, 0.92))
+	vb.add_child(desc)
+
+	var car_row := HBoxContainer.new()
+	car_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	car_row.add_theme_constant_override("separation", 10)
+	vb.add_child(car_row)
+
+	var car_btns: Array[Button] = []
+	for i in range(YemeniVehicle.CATALOG.size()):
+		var v: Dictionary = YemeniVehicle.CATALOG[i]
+		var b := _make_btn("%s\n%d كم/س" % [v["name"], int(v["max_kmh"])], Color(0.14, 0.20, 0.30), Vector2(158, 92), 14)
+		var idx := i
+		b.pressed.connect(func():
+			_selected_splash_idx = idx
+			for k in range(car_btns.size()):
+				var col := Color(0.75, 0.45, 0.06) if k == idx else Color(0.14, 0.20, 0.30)
+				car_btns[k].add_theme_stylebox_override("normal", _make_panel_style(col, Color(0.98, 0.75, 0.14) if k == idx else Color(1,1,1,0.2), 10, 2 if k == idx else 1))
+		)
+		car_btns.append(b)
+		car_row.add_child(b)
+	# Highlight Shas default
+	car_btns[0].add_theme_stylebox_override("normal", _make_panel_style(Color(0.75, 0.45, 0.06), Color(0.98, 0.75, 0.14), 10, 2))
+
+	var start_btn := _make_btn("انطلق في شوارع صنعاء", Color(0.92, 0.58, 0.06), Vector2(0, 56), 20)
+	start_btn.add_theme_color_override("font_color", Color(0.05, 0.07, 0.12))
+	start_btn.pressed.connect(func():
+		splash_panel.visible = false
+		start_game_pressed.emit(_selected_splash_idx)
+	)
+	vb.add_child(start_btn)
+
+func _open_modal(panel: ColorRect) -> void:
+	garage_panel.visible = false
+	map_panel.visible = false
+	panel.visible = true
+	_clear_all_touches()
+
+func _open_full_map() -> void:
+	_open_modal(map_panel)
+
+func _is_modal_open() -> bool:
+	return splash_panel.visible or garage_panel.visible or map_panel.visible
+
+func _clear_all_touches() -> void:
+	_finger_actions.clear()
+	_wheel_finger = -1
+	_wheel_steer = 0.0
+
+func _input(event: InputEvent) -> void:
+	if _is_modal_open():
+		return
+
+	if event is InputEventScreenTouch:
+		var idx: int = event.index
+		var pos: Vector2 = event.position
+		if event.pressed:
+			if _steer_mode_wheel and wheel_panel.get_global_rect().grow(18.0).has_point(pos):
+				_wheel_finger = idx
+				_update_wheel_from_pos(pos)
+			elif (not _steer_mode_wheel) and ctrl_left.get_global_rect().has_point(pos):
+				_finger_actions[idx] = "left"
+			elif (not _steer_mode_wheel) and ctrl_right.get_global_rect().has_point(pos):
+				_finger_actions[idx] = "right"
+			elif ctrl_gas.get_global_rect().has_point(pos):
+				_finger_actions[idx] = "gas"
+			elif ctrl_brake.get_global_rect().has_point(pos):
+				_finger_actions[idx] = "brake"
+			elif ctrl_drift.get_global_rect().has_point(pos):
+				_finger_actions[idx] = "drift"
+			elif ctrl_boost.get_global_rect().has_point(pos):
+				_finger_actions[idx] = "boost"
+			elif ctrl_horn.get_global_rect().has_point(pos):
+				_finger_actions[idx] = "horn"
+		else:
+			if idx == _wheel_finger:
+				_wheel_finger = -1
+				_wheel_steer = 0.0
+			_finger_actions.erase(idx)
+
+	elif event is InputEventScreenDrag:
+		if event.index == _wheel_finger:
+			_update_wheel_from_pos(event.position)
+
+func _update_wheel_from_pos(pos: Vector2) -> void:
+	var r := wheel_panel.get_global_rect()
+	var cx := r.position.x + r.size.x * 0.5
+	var dx := pos.x - cx
+	# Drag left (dx < 0) => +1 steer (turn left); drag right (dx > 0) => -1 steer (turn right)
+	_wheel_steer = clampf(-dx / (r.size.x * 0.45), -1.0, 1.0)
+
+func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0:
+			lbl_toast.visible = false
+
+	# Combine Multi-Touch + Keyboard inputs smoothly
+	var vals := _finger_actions.values()
+	var t_gas := vals.has("gas") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var t_brk := vals.has("brake") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var t_left := vals.has("left") or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	var t_right := vals.has("right") or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	handbrake = vals.has("drift") or Input.is_key_pressed(KEY_SPACE)
+	boost = vals.has("boost") or Input.is_key_pressed(KEY_SHIFT)
+	horn = vals.has("horn") or Input.is_key_pressed(KEY_H)
+
+	throttle = 1.0 if t_gas else 0.0
+	brake_val = 1.0 if t_brk else 0.0
+
+	var target_steer := 0.0
+	if _wheel_finger != -1:
+		target_steer = _wheel_steer
+	else:
+		target_steer = (1.0 if t_left else 0.0) - (1.0 if t_right else 0.0)
+	steer_val = move_toward(steer_val, target_steer, delta * (8.0 if target_steer != 0.0 else 10.0))
+
+	# Rotate steering wheel visual smoothly
+	if wheel_sprite != null:
+		wheel_sprite.rotation_degrees = -steer_val * 140.0
+
+func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3) -> void:
+	lbl_speed.text = str(int(round(v.speed_kmh)))
+	lbl_gear.text = "R" if v.current_gear == -1 else ("N" if v.current_gear == 0 else str(v.current_gear))
+	rpm_bar.size.x = 140.0 * clampf(v.rpm_norm, 0.05, 1.0)
+	turbo_bar.size.x = 140.0 * clampf(v.turbo_charge / 100.0, 0.0, 1.0)
+
+	lbl_street.text = str(loc.get("street", "شارع الزبيري"))
+	lbl_area.text = "قرب %s • %s" % [str(loc.get("area", "التحرير")), str(v.spec["name"])]
+
+	lbl_wp.visible = wp_active
+	if wp_active:
+		lbl_wp.text = "الوجهة: %s (%d م)" % [wp_label, wp_dist]
+
+	minimap.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos)
+	if map_panel.visible:
+		full_map.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos)
