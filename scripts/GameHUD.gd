@@ -60,6 +60,7 @@ var ctrl_horn: PanelContainer
 var splash_panel: ColorRect
 var garage_panel: ColorRect
 var map_panel: ColorRect
+var photos_panel: ColorRect
 var _toast_timer: float = 0.0
 
 func setup_hud(map_data: Dictionary) -> void:
@@ -70,6 +71,7 @@ func setup_hud(map_data: Dictionary) -> void:
 	_build_garage_modal()
 	_build_map_modal()
 	_build_splash()
+	_build_photo_gallery()
 
 func _make_panel_style(bg: Color, border_col: Color = Color(1, 1, 1, 0.18), radius: int = 12, bw: int = 2) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -442,7 +444,7 @@ func _build_map_modal() -> void:
 	head.add_theme_constant_override("separation", 8)
 	vb.add_child(head)
 	var title := Label.new()
-	title.text = "خريطة وسط صنعاء الحقيقية — اضغط للتوجيه أو اختر معلماً للانتقال"
+	title.text = "خريطة وسط صنعاء — اضغط لتحديد مسار أو اختر معلماً"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 18)
 	head.add_child(title)
@@ -454,6 +456,12 @@ func _build_map_modal() -> void:
 	var close_btn := _make_btn("إغلاق", Color(0.22, 0.28, 0.38), Vector2(76, 36), 14)
 	close_btn.pressed.connect(func(): map_panel.visible = false)
 	head.add_child(close_btn)
+
+	var map_credit := Label.new()
+	map_credit.text = "بيانات الطرق والمباني © OpenStreetMap contributors — ODbL 1.0"
+	map_credit.add_theme_font_size_override("font_size", 10)
+	map_credit.add_theme_color_override("font_color", Color(0.68, 0.75, 0.84))
+	vb.add_child(map_credit)
 
 	var body_h := HBoxContainer.new()
 	body_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -562,6 +570,13 @@ func _build_splash() -> void:
 	# Highlight Shas default
 	car_btns[0].add_theme_stylebox_override("normal", _make_panel_style(Color(0.75, 0.45, 0.06), Color(0.98, 0.75, 0.14), 10, 2))
 
+	var photos_btn := _make_btn("شاهد صور صنعاء الحقيقية", Color(0.10, 0.28, 0.38), Vector2(0, 42), 15)
+	photos_btn.pressed.connect(func():
+		photos_panel.visible = true
+		_clear_all_touches()
+	)
+	vb.add_child(photos_btn)
+
 	var start_btn := _make_btn("انطلق في شوارع صنعاء", Color(0.92, 0.58, 0.06), Vector2(0, 56), 20)
 	start_btn.add_theme_color_override("font_color", Color(0.05, 0.07, 0.12))
 	start_btn.pressed.connect(func():
@@ -570,9 +585,124 @@ func _build_splash() -> void:
 	)
 	vb.add_child(start_btn)
 
+
+func _build_photo_gallery() -> void:
+	photos_panel = ColorRect.new()
+	photos_panel.color = Color(0.015, 0.025, 0.055, 0.97)
+	photos_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	photos_panel.visible = false
+	add_child(photos_panel)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	photos_panel.add_child(margin)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.055, 0.085, 0.14, 0.99), Color(0.96, 0.62, 0.08, 0.72), 18, 2))
+	margin.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	card.add_child(vb)
+
+	var header := HBoxContainer.new()
+	vb.add_child(header)
+	var title := Label.new()
+	title.text = "صور توثيقية من صنعاء"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 21)
+	title.add_theme_color_override("font_color", Color(0.98, 0.78, 0.16))
+	header.add_child(title)
+
+	var close_btn := _make_btn("إغلاق", Color(0.22, 0.28, 0.38), Vector2(76, 36), 14)
+	close_btn.pressed.connect(func(): photos_panel.visible = false)
+	header.add_child(close_btn)
+
+	var intro := Label.new()
+	intro.text = "صور أرشيفية حقيقية للمقارنة البصرية مع عالم اللعبة. تاريخ كل صورة واسم المصور وترخيصها موضح أسفلها."
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.add_theme_font_size_override("font_size", 12)
+	intro.add_theme_color_override("font_color", Color(0.78, 0.83, 0.9))
+	vb.add_child(intro)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_child(scroll)
+
+	var photo_list := VBoxContainer.new()
+	photo_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	photo_list.add_theme_constant_override("separation", 12)
+	scroll.add_child(photo_list)
+
+	var photo_records: Array[Dictionary] = [
+		{
+			"path": "res://assets/photos/sanaa_street.jpg",
+			"title": "شارع وسوق من صنعاء",
+			"credit": "تصوير Ferdinand Reus • 15 يناير 2009 • CC BY-SA 2.0",
+		},
+		{
+			"path": "res://assets/photos/bab_al_yemen.jpg",
+			"title": "باب اليمن — صنعاء القديمة",
+			"credit": "تصوير Jialiang Gao • صورة أرشيفية من 1999 • CC BY-SA 2.5",
+		},
+		{
+			"path": "res://assets/photos/old_city_street.jpg",
+			"title": "مباني صنعاء القديمة",
+			"credit": "تصوير Rod Waddington • 2 يونيو 2015 • CC BY-SA 2.0",
+		},
+	]
+
+	for record in photo_records:
+		var photo_card := PanelContainer.new()
+		photo_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.19, 0.98), Color(1, 1, 1, 0.12), 12, 1))
+		photo_list.add_child(photo_card)
+
+		var photo_box := VBoxContainer.new()
+		photo_box.add_theme_constant_override("separation", 5)
+		photo_card.add_child(photo_box)
+
+		var photo_title := Label.new()
+		photo_title.text = str(record["title"])
+		photo_title.add_theme_font_size_override("font_size", 16)
+		photo_title.add_theme_color_override("font_color", Color.WHITE)
+		photo_box.add_child(photo_title)
+
+		var photo_path := str(record["path"])
+		var photo_texture := ResourceLoader.load(photo_path) as Texture2D if ResourceLoader.exists(photo_path) else null
+		if photo_texture != null:
+			var image_view := TextureRect.new()
+			image_view.texture = photo_texture
+			image_view.custom_minimum_size = Vector2(0, 176)
+			image_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			image_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			image_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			image_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			photo_box.add_child(image_view)
+		else:
+			var missing := Label.new()
+			missing.text = "الصورة ستظهر في نسخة البناء بعد تنزيل أصول Wikimedia Commons."
+			missing.custom_minimum_size = Vector2(0, 64)
+			missing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			missing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			missing.add_theme_color_override("font_color", Color(0.72, 0.76, 0.83))
+			photo_box.add_child(missing)
+
+		var credit := Label.new()
+		credit.text = str(record["credit"])
+		credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		credit.add_theme_font_size_override("font_size", 11)
+		credit.add_theme_color_override("font_color", Color(0.7, 0.77, 0.86))
+		photo_box.add_child(credit)
+
 func _open_modal(panel: ColorRect) -> void:
 	garage_panel.visible = false
 	map_panel.visible = false
+	photos_panel.visible = false
 	panel.visible = true
 	_clear_all_touches()
 
@@ -580,7 +710,7 @@ func _open_full_map() -> void:
 	_open_modal(map_panel)
 
 func _is_modal_open() -> bool:
-	return splash_panel.visible or garage_panel.visible or map_panel.visible
+	return splash_panel.visible or garage_panel.visible or map_panel.visible or photos_panel.visible
 
 func _clear_all_touches() -> void:
 	_finger_actions.clear()
