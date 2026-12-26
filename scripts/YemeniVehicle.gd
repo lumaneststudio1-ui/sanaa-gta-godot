@@ -180,12 +180,12 @@ func _physics_process(delta: float) -> void:
 		current_gear = 0
 		rpm_norm = 0.16 + ctrl_throttle * 0.35
 	else:
-		var thresholds := [0.0, 26.0, 52.0, 82.0, 114.0, 146.0, 220.0]
-		var g := 1
+		var thresholds: Array[float] = [0.0, 26.0, 52.0, 82.0, 114.0, 146.0, 220.0]
+		var g: int = 1
 		while g < 6 and speed_kmh > thresholds[g]:
 			g += 1
 		current_gear = g
-		var frac := (speed_kmh - thresholds[g - 1]) / maxf(1.0, thresholds[g] - thresholds[g - 1])
+		var frac: float = (speed_kmh - thresholds[g - 1]) / maxf(1.0, thresholds[g] - thresholds[g - 1])
 		rpm_norm = clampf(0.32 + frac * 0.64 + (0.12 if is_boosting else 0.0), 0.2, 1.0)
 
 	# Update brake & reverse lights

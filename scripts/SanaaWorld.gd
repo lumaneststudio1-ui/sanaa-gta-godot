@@ -255,7 +255,7 @@ func _add_road_mesh(road_list: Array, tex_path: String, y_h: float, alpha_val: f
 
 func _build_buildings() -> void:
 	var buildings: Array = map_data.get("buildings", [])
-	var sts: Array = []
+	var sts: Array[SurfaceTool] = []
 	for s in range(4):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -300,7 +300,7 @@ func _build_buildings() -> void:
 		"res://assets/textures/tex_mosque.png",
 	]
 	for s in range(4):
-		var mesh := sts[s].commit()
+		var mesh: ArrayMesh = sts[s].commit()
 		if mesh.get_surface_count() == 0:
 			continue
 		var mat := StandardMaterial3D.new()
@@ -419,9 +419,9 @@ func _build_speed_bumps() -> void:
 	bump_mat.albedo_color = Color(0.92, 0.72, 0.12)
 	bump_mat.roughness = 0.75
 
-	for dist in [38.0, 115.0]:
-		var bx := sx + sin(srot) * dist
-		var bz := sz + cos(srot) * dist
+	for dist: float in [38.0, 115.0]:
+		var bx: float = sx + sin(srot) * dist
+		var bz: float = sz + cos(srot) * dist
 		var sb := StaticBody3D.new()
 		sb.position = Vector3(bx, 0.06, bz)
 		sb.rotation.y = srot

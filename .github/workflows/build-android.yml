@@ -82,9 +82,20 @@ jobs:
           set -e
           mkdir -p build
           # Godot 4.3 headless import pass (generates .godot/imported textures/fonts for Android)
-          godot --headless --verbose --import
+          godot --headless --verbose --import 2>&1 | tee import.log
+          # Fail fast if ANY GDScript parse/compile error occurs!
+          if grep -q "SCRIPT ERROR:" import.log; then
+            echo "::error::GDScript compile/parse errors detected!"
+            grep -A 2 "SCRIPT ERROR:" import.log
+            exit 1
+          fi
           # Export ARM64 APK
-          godot --headless --verbose --export-debug "Android" build/SanaaGTA-arm64.apk
+          godot --headless --verbose --export-debug "Android" build/SanaaGTA-arm64.apk 2>&1 | tee export.log
+          if grep -q "SCRIPT ERROR:" export.log; then
+            echo "::error::GDScript compile/parse errors detected during export!"
+            grep -A 2 "SCRIPT ERROR:" export.log
+            exit 1
+          fi
           ls -lh build/SanaaGTA-arm64.apk
           test -s build/SanaaGTA-arm64.apk
 
