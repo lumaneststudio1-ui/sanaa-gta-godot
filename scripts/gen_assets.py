@@ -205,21 +205,44 @@ def gen_mosque():
 
 
 def gen_steering_wheel():
-    S = 256
+    # High-resolution 512x512 realistic stitched leather steering wheel
+    S = 512
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     c = S // 2
-    # Outer leather rim with subtle grip sheen
-    draw.ellipse([16, 16, S - 16, S - 16], outline=(24, 30, 42, 235), width=26)
-    draw.ellipse([24, 24, S - 24, S - 24], outline=(100, 116, 139, 130), width=3)
-    # Amber top center alignment band
-    draw.rounded_rectangle([c - 8, 12, c + 8, 40], radius=4, fill=(245, 158, 11, 255))
-    # 3 sporty metallic spokes
-    draw.line([(36, c - 4), (S - 36, c - 4)], fill=(51, 65, 85, 245), width=20)
-    draw.line([(c, c), (c, S - 36)], fill=(51, 65, 85, 245), width=22)
-    # Center airbag horn boss
-    draw.ellipse([c - 34, c - 34, c + 34, c + 34], fill=(15, 23, 42, 250), outline=(245, 158, 11, 255), width=5)
-    draw.ellipse([c - 10, c - 10, c + 10, c + 10], fill=(245, 158, 11, 255))
+
+    # Soft outer ambient shadow ring
+    draw.ellipse([16, 16, S - 16, S - 16], outline=(0, 0, 0, 110), width=58)
+    # Main thick matte-black leather rim
+    draw.ellipse([24, 24, S - 24, S - 24], outline=(22, 26, 34, 248), width=48)
+    # Sculpted leather highlight inner/outer bevel
+    draw.ellipse([30, 30, S - 30, S - 30], outline=(82, 92, 108, 120), width=5)
+    draw.ellipse([66, 66, S - 66, S - 66], outline=(10, 12, 16, 200), width=5)
+
+    # Ergonomic thumb grip bolsters at 9:30 and 2:30
+    draw.pieslice([18, 18, S - 18, S - 18], 195, 225, outline=(36, 42, 54, 255), width=54)
+    draw.pieslice([18, 18, S - 18, S - 18], 315, 345, outline=(36, 42, 54, 255), width=54)
+
+    # Prominent amber/gold 12-o'clock top-center racing alignment band
+    draw.rounded_rectangle([c - 14, 18, c + 14, 74], radius=7, fill=(245, 158, 11, 255), outline=(254, 240, 138, 220), width=3)
+
+    # Brushed metallic 3-spoke steering wheel frame
+    # Left & right horizontal spokes
+    draw.polygon([(68, c - 26), (c - 48, c - 32), (c - 48, c + 24), (68, c + 18)], fill=(54, 64, 80, 250), outline=(148, 163, 184, 170))
+    draw.polygon([(S - 68, c - 26), (c + 48, c - 32), (c + 48, c + 24), (S - 68, c + 18)], fill=(54, 64, 80, 250), outline=(148, 163, 184, 170))
+    # Twin-split bottom spoke (Land Cruiser / sports wheel style!)
+    draw.polygon([(c - 34, c + 44), (c - 10, c + 44), (c - 18, S - 68), (c - 42, S - 68)], fill=(54, 64, 80, 250), outline=(148, 163, 184, 160))
+    draw.polygon([(c + 10, c + 44), (c + 34, c + 44), (c + 42, S - 68), (c + 18, S - 68)], fill=(54, 64, 80, 250), outline=(148, 163, 184, 160))
+
+    # Sculpted airbag horn pad center boss
+    draw.ellipse([c - 78, c - 72, c + 78, c + 76], fill=(16, 22, 34, 252), outline=(100, 116, 139, 180), width=6)
+    draw.ellipse([c - 64, c - 58, c + 64, c + 62], fill=(24, 32, 48, 252), outline=(245, 158, 11, 235), width=5)
+
+    # Metallic Toyota-inspired gold center emblem ring
+    draw.ellipse([c - 34, c - 22, c + 34, c + 22], outline=(251, 191, 36, 255), width=6)
+    draw.ellipse([c - 14, c - 22, c + 14, c + 22], outline=(251, 191, 36, 255), width=5)
+    draw.ellipse([c - 32, c - 14, c + 32, c + 6], outline=(251, 191, 36, 255), width=4)
+
     img.save(TEX_DIR / "steering_wheel.png")
 
 

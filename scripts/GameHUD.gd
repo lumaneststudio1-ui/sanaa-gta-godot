@@ -22,7 +22,11 @@ var horn: bool = false
 var _finger_actions: Dictionary = {}
 var _wheel_finger: int = -1
 var _wheel_steer: float = 0.0
+var _wheel_angle_rad: float = 0.0
+var _wheel_prev_ang: float = 0.0
 var _steer_mode_wheel: bool = true
+
+const MAX_WHEEL_RAD: float = 4.18879 # 240 degrees each way
 
 var _map_data: Dictionary = {}
 var _selected_splash_idx: int = 0
@@ -259,24 +263,24 @@ func _build_top_hud() -> void:
 	minimap.add_child(radar_tap)
 
 func _build_touch_controls() -> void:
-	# Bottom Left: Interactive Steering Wheel (+ switch to Arrows)
+	# Bottom Left: Large Realistic Interactive Steering Wheel (264x264!) + switch to Arrows
 	var left_anchor := VBoxContainer.new()
 	left_anchor.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	left_anchor.offset_left = 24
-	left_anchor.offset_bottom = -20
-	left_anchor.offset_top = -230
-	left_anchor.offset_right = 230
+	left_anchor.offset_left = 20
+	left_anchor.offset_bottom = -14
+	left_anchor.offset_top = -325
+	left_anchor.offset_right = 310
 	left_anchor.alignment = BoxContainer.ALIGNMENT_END
-	left_anchor.add_theme_constant_override("separation", 8)
+	left_anchor.add_theme_constant_override("separation", 6)
 	add_child(left_anchor)
 
-	btn_steer_mode = _make_btn("تبديل: أسهم", Color(0.08, 0.13, 0.22, 0.75), Vector2(108, 32), 13)
+	btn_steer_mode = _make_btn("تبديل: أسهم", Color(0.08, 0.13, 0.22, 0.72), Vector2(104, 30), 13)
 	btn_steer_mode.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	btn_steer_mode.pressed.connect(_toggle_steer_mode)
 	left_anchor.add_child(btn_steer_mode)
 
 	wheel_panel = Control.new()
-	wheel_panel.custom_minimum_size = Vector2(164, 164)
+	wheel_panel.custom_minimum_size = Vector2(264, 264)
 	wheel_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_anchor.add_child(wheel_panel)
 
@@ -284,8 +288,8 @@ func _build_touch_controls() -> void:
 	wheel_sprite.texture = load("res://assets/textures/steering_wheel.png")
 	wheel_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wheel_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	wheel_sprite.size = Vector2(164, 164)
-	wheel_sprite.pivot_offset = Vector2(82, 82)
+	wheel_sprite.size = Vector2(264, 264)
+	wheel_sprite.pivot_offset = Vector2(132, 132)
 	wheel_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wheel_panel.add_child(wheel_sprite)
 
@@ -339,6 +343,7 @@ func _toggle_steer_mode() -> void:
 	btn_steer_mode.text = "تبديل: أسهم" if _steer_mode_wheel else "تبديل: دركسون"
 	_wheel_finger = -1
 	_wheel_steer = 0.0
+	_wheel_angle_rad = 0.0
 
 func _build_toast() -> void:
 	lbl_toast = Label.new()
@@ -581,6 +586,7 @@ func _clear_all_touches() -> void:
 	_finger_actions.clear()
 	_wheel_finger = -1
 	_wheel_steer = 0.0
+	_wheel_angle_rad = 0.0
 
 func _input(event: InputEvent) -> void:
 	if _is_modal_open():
@@ -590,9 +596,11 @@ func _input(event: InputEvent) -> void:
 		var idx: int = event.index
 		var pos: Vector2 = event.position
 		if event.pressed:
-			if _steer_mode_wheel and wheel_panel.get_global_rect().grow(18.0).has_point(pos):
+			if _steer_mode_wheel and wheel_panel.get_global_rect().grow(28.0).has_point(pos):
 				_wheel_finger = idx
-				_update_wheel_from_pos(pos)
+				var r := wheel_panel.get_global_rect()
+				var center := r.position + r.size * 0.5
+				_wheel_prev_ang = (pos - center).angle()
 			elif (not _steer_mode_wheel) and ctrl_left.get_global_rect().has_point(pos):
 				_finger_actions[idx] = "left"
 			elif (not _steer_mode_wheel) and ctrl_right.get_global_rect().has_point(pos):
@@ -619,10 +627,16 @@ func _input(event: InputEvent) -> void:
 
 func _update_wheel_from_pos(pos: Vector2) -> void:
 	var r := wheel_panel.get_global_rect()
-	var cx := r.position.x + r.size.x * 0.5
-	var dx := pos.x - cx
-	# Drag left (dx < 0) => +1 steer (turn left); drag right (dx > 0) => -1 steer (turn right)
-	_wheel_steer = clampf(-dx / (r.size.x * 0.45), -1.0, 1.0)
+	var center := r.position + r.size * 0.5
+	var offset := pos - center
+	if offset.length() < 18.0:
+		return
+	var cur_ang := offset.angle()
+	var diff := wrapf(cur_ang - _wheel_prev_ang, -PI, PI)
+	_wheel_prev_ang = cur_ang
+	_wheel_angle_rad = clampf(_wheel_angle_rad + diff, -MAX_WHEEL_RAD, MAX_WHEEL_RAD)
+	# Clockwise rotation (+rad) = Right turn (-steer); Counter-clockwise (-rad) = Left turn (+steer)
+	_wheel_steer = clampf(-_wheel_angle_rad / MAX_WHEEL_RAD, -1.0, 1.0)
 
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
@@ -646,13 +660,19 @@ func _process(delta: float) -> void:
 	var target_steer := 0.0
 	if _wheel_finger != -1:
 		target_steer = _wheel_steer
+		steer_val = move_toward(steer_val, target_steer, delta * 14.0)
 	else:
+		# Smooth realistic self-centering return when you let go of the steering wheel!
+		_wheel_angle_rad = move_toward(_wheel_angle_rad, 0.0, delta * 7.5)
 		target_steer = (1.0 if t_left else 0.0) - (1.0 if t_right else 0.0)
-	steer_val = move_toward(steer_val, target_steer, delta * (8.0 if target_steer != 0.0 else 10.0))
+		steer_val = move_toward(steer_val, target_steer, delta * (8.0 if target_steer != 0.0 else 9.0))
 
-	# Rotate steering wheel visual smoothly
+	# Rotate the large steering wheel sprite realistically (±240 degrees!)
 	if wheel_sprite != null:
-		wheel_sprite.rotation_degrees = -steer_val * 140.0
+		if _wheel_finger != -1:
+			wheel_sprite.rotation = _wheel_angle_rad
+		else:
+			wheel_sprite.rotation = -steer_val * MAX_WHEEL_RAD
 
 func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3, delta: float = 0.016) -> void:
 	lbl_speed.text = str(int(round(v.speed_kmh)))
