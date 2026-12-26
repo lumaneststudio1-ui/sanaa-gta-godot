@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Fetch CC0 glTF vehicles from Innerscene's public download endpoints.
+
+The game keeps procedural fallbacks, so a temporary asset-host outage does not
+block the Android build. The downloader accepts only GLB files (glTF magic).
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL_DIR = ROOT / "assets" / "models"
+MANIFEST = MODEL_DIR / "credits.json"
+USER_AGENT = "SanaaGTA/1.3.0 (CC0 vehicle model pack downloader)"
+MAX_BYTES = 10 * 1024 * 1024
+
+
+def download_model(slug: str) -> bytes:
+    url = f"https://www.innerscene.com/api/library/{slug}/download"
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "model/gltf-binary, application/octet-stream, */*"})
+    with urlopen(request, timeout=60) as response:
+        data = response.read(MAX_BYTES + 1)
+        final_url = response.geturl()
+    if len(data) > MAX_BYTES:
+        raise RuntimeError(f"Model is larger than {MAX_BYTES} bytes: {slug}")
+    if not final_url.startswith("https://"):
+        raise RuntimeError(f"Non-HTTPS download target: {final_url}")
+    if not data.startswith(b"glTF"):
+        raise RuntimeError(f"Download did not return a GLB binary: {slug}")
+    return data
+
+
+def main() -> int:
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    records = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    downloaded = 0
+    for record in records:
+        destination = MODEL_DIR / record["file"]
+        error = None
+        for attempt in range(3):
+            try:
+                data = download_model(record["slug"])
+                destination.write_bytes(data)
+                print(f"Downloaded {record['file']}: {len(data):,} bytes ({record['license']})")
+                downloaded += 1
+                error = None
+                break
+            except Exception as exc:
+                error = exc
+                if attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+        if error is not None:
+            print(f"::warning::Optional 3D vehicle asset unavailable: {record['file']}: {error}", file=sys.stderr)
+    print(f"Prepared {downloaded}/{len(records)} optional CC0 vehicle models; missing models use procedural fallbacks.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
