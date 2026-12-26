@@ -22,6 +22,10 @@ var horn: bool = false
 var pedestrian_mode: bool = false
 var foot_move: Vector2 = Vector2.ZERO
 var foot_sprint: bool = false
+var foot_sprint_touch: bool = false
+var look_delta: float = 0.0
+var _look_finger: int = -1
+var _look_last_x: float = 0.0
 
 # Multi-touch finger assignment map: finger_index -> action_name
 var _finger_actions: Dictionary = {}
@@ -69,6 +73,7 @@ var foot_controls: Control
 var foot_action_controls: Control
 var btn_interact: Button
 var btn_jump: Button
+var btn_sprint: Button
 
 var splash_panel: ColorRect
 var garage_panel: ColorRect
@@ -410,7 +415,7 @@ func _build_foot_controls() -> void:
 	foot_action_controls.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	foot_action_controls.offset_right = -22
 	foot_action_controls.offset_bottom = -24
-	foot_action_controls.offset_left = -310
+	foot_action_controls.offset_left = -400
 	foot_action_controls.offset_top = -100
 	foot_action_controls.alignment = BoxContainer.ALIGNMENT_END
 	foot_action_controls.add_theme_constant_override("separation", 10)
@@ -418,6 +423,10 @@ func _build_foot_controls() -> void:
 	btn_jump = _make_btn("قفز", Color(0.10, 0.32, 0.55, 0.9), Vector2(84, 62), 17)
 	btn_jump.pressed.connect(func(): jump_pressed.emit())
 	foot_action_controls.add_child(btn_jump)
+	btn_sprint = _make_btn("ركض", Color(0.12, 0.30, 0.22, 0.92), Vector2(84, 62), 16)
+	btn_sprint.button_down.connect(func(): foot_sprint_touch = true)
+	btn_sprint.button_up.connect(func(): foot_sprint_touch = false)
+	foot_action_controls.add_child(btn_sprint)
 	btn_interact = _make_btn("اركب السيارة", Color(0.82, 0.48, 0.06, 0.94), Vector2(148, 62), 16)
 	btn_interact.pressed.connect(func(): interact_pressed.emit())
 	foot_action_controls.add_child(btn_interact)
@@ -433,6 +442,10 @@ func set_pedestrian_mode(enabled: bool) -> void:
 	foot_controls.visible = enabled
 	foot_action_controls.visible = true
 	btn_jump.visible = enabled
+	btn_sprint.visible = enabled
+	foot_sprint_touch = false
+	look_delta = 0.0
+	_look_finger = -1
 	_clear_all_touches()
 	throttle = 0.0
 	brake_val = 0.0
@@ -867,8 +880,16 @@ func _input(event: InputEvent) -> void:
 					_finger_actions[foot_idx] = "foot_left"
 				elif foot_right.get_global_rect().has_point(foot_pos):
 					_finger_actions[foot_idx] = "foot_right"
+				elif not foot_action_controls.get_global_rect().has_point(foot_pos) and not foot_controls.get_global_rect().has_point(foot_pos) and foot_pos.x > get_viewport().get_visible_rect().size.x * 0.42:
+					_look_finger = foot_idx
+					_look_last_x = foot_pos.x
 			else:
 				_finger_actions.erase(foot_idx)
+				if foot_idx == _look_finger:
+					_look_finger = -1
+		elif event is InputEventScreenDrag and event.index == _look_finger:
+			look_delta += event.position.x - _look_last_x
+			_look_last_x = event.position.x
 		return
 
 	if event is InputEventScreenTouch:
@@ -917,6 +938,12 @@ func _update_wheel_from_pos(pos: Vector2) -> void:
 	# Clockwise rotation (+rad) = Right turn (-steer); Counter-clockwise (-rad) = Left turn (+steer)
 	_wheel_steer = clampf(-_wheel_angle_rad / MAX_WHEEL_RAD, -1.0, 1.0)
 
+
+func consume_look_delta() -> float:
+	var value := look_delta
+	look_delta = 0.0
+	return value
+
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
@@ -930,7 +957,7 @@ func _process(delta: float) -> void:
 		horizontal += (1.0 if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) else 0.0)
 		vertical += (1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
 		foot_move = Vector2(horizontal, vertical).limit_length(1.0)
-		foot_sprint = Input.is_key_pressed(KEY_SHIFT)
+		foot_sprint = foot_sprint_touch or Input.is_key_pressed(KEY_SHIFT)
 		throttle = 0.0
 		brake_val = 0.0
 		steer_val = 0.0
