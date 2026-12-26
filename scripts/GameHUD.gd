@@ -523,7 +523,9 @@ func _build_splash() -> void:
 	add_child(splash_panel)
 
 	# Real archive photograph of Sana'a is used as the title-screen backdrop.
-	var hero_texture := ResourceLoader.load("res://assets/photos/sanaa_street.jpg") as Texture2D if ResourceLoader.exists("res://assets/photos/sanaa_street.jpg") else null
+	var hero_texture: Texture2D = null
+	if ResourceLoader.exists("res://assets/photos/sanaa_street.jpg"):
+		hero_texture = ResourceLoader.load("res://assets/photos/sanaa_street.jpg") as Texture2D
 	if hero_texture != null:
 		var hero := TextureRect.new()
 		hero.texture = hero_texture
@@ -548,7 +550,7 @@ func _build_splash() -> void:
 	card.add_child(vb)
 
 	var title := Label.new()
-	title.text = "صنعاء GTA 3D — إصدار Godot 4 الواقعي"
+	title.text = "صنعاء GTA 3D — عيش شوارع العاصمة"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(0.98, 0.78, 0.16))
@@ -685,7 +687,9 @@ func _build_photo_gallery() -> void:
 		photo_box.add_child(photo_title)
 
 		var photo_path := str(record["path"])
-		var photo_texture := ResourceLoader.load(photo_path) as Texture2D if ResourceLoader.exists(photo_path) else null
+		var photo_texture: Texture2D = null
+		if ResourceLoader.exists(photo_path):
+			photo_texture = ResourceLoader.load(photo_path) as Texture2D
 		if photo_texture != null:
 			var image_view := TextureRect.new()
 			image_view.texture = photo_texture
