@@ -10,7 +10,7 @@ import json
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +48,9 @@ def commons_thumbnail(title: str) -> tuple[bytes, str]:
     if not info:
         raise RuntimeError(f"Wikimedia Commons returned no image for {title}")
     image_url = info.get("thumburl") or info.get("url")
-    if not image_url or not image_url.startswith("https://upload.wikimedia.org/"):
+    parsed_url = urlparse(image_url or "")
+    allowed_hosts = {"upload.wikimedia.org", "thumb.wikimedia.org"}
+    if parsed_url.scheme != "https" or parsed_url.hostname not in allowed_hosts:
         raise RuntimeError(f"Unexpected Wikimedia image URL for {title}: {image_url!r}")
     data, content_type = read_url(image_url)
     if not data.startswith(b"\xff\xd8\xff"):
