@@ -53,10 +53,10 @@ func _ready() -> void:
 	hud_setup()
 
 	var sp: Dictionary = world.map_data.get("meta", {}).get("spawn", {})
-	_spawn_vehicle(0, Vector3(float(sp.get("x", -94.3)), 0.85, float(sp.get("z", 292.6))), float(sp.get("rot", 1.95)))
+	_spawn_vehicle(0, Vector3(float(sp.get("x", -94.3)), 0.0, float(sp.get("z", 292.6))), float(sp.get("rot", 1.95)))
 	player = SanaaPlayer.new()
 	add_child(player)
-	player.global_position = vehicle.global_position + Vector3(-2.5, -0.55, 0.0)
+	player.global_position = vehicle.global_position + Vector3(-2.5, 0.05, 0.0)
 	player.rotation.y = vehicle.rotation.y
 	player.visible = false
 	player.set_physics_process(false)
@@ -82,7 +82,7 @@ func _on_start_game(v_idx: int) -> void:
 	if v_idx != vehicle_idx:
 		_spawn_vehicle(v_idx)
 	in_vehicle = false
-	player.global_position = vehicle.global_position + Vector3(-2.5, -0.55, 0.0)
+	player.global_position = vehicle.global_position + Vector3(-2.5, 0.05, 0.0)
 	player.rotation.y = vehicle.rotation.y
 	_foot_camera_yaw = player.rotation.y
 	player.visible = true
@@ -95,7 +95,7 @@ func _spawn_vehicle(idx: int, override_pos: Variant = null, override_rot: Varian
 	var pos := Vector3(-94.3, 0.85, 292.6)
 	var rot_y := 1.95
 	if vehicle != null:
-		pos = vehicle.global_position + Vector3(0.0, 0.5, 0.0)
+		pos = vehicle.global_position
 		rot_y = vehicle.rotation.y
 		vehicle.queue_free()
 	if override_pos != null:
@@ -127,7 +127,7 @@ func _toggle_vehicle() -> void:
 			hud.show_toast("خفف السرعة قبل النزول")
 			return
 		var side := vehicle.global_transform.basis.x
-		player.global_position = vehicle.global_position + side * 2.25 + Vector3(0.0, -0.55, 0.0)
+		player.global_position = vehicle.global_position + side * 2.25 + Vector3(0.0, 0.05, 0.0)
 		player.rotation.y = vehicle.rotation.y
 		_foot_camera_yaw = player.rotation.y
 		player.velocity = Vector3.ZERO
@@ -181,12 +181,12 @@ func _toggle_sound() -> void:
 func _on_teleport(pos: Vector3, rot_y: float, label: String) -> void:
 	if vehicle == null:
 		return
-	vehicle.global_position = pos
+	vehicle.global_position = Vector3(pos.x, 0.0, pos.z)
 	vehicle.rotation = Vector3(0.0, rot_y, 0.0)
 	vehicle.linear_velocity = Vector3.ZERO
 	vehicle.angular_velocity = Vector3.ZERO
 	if player != null and not in_vehicle:
-		player.global_position = pos + Vector3(-2.5, -0.55, 0.0)
+		player.global_position = Vector3(pos.x - 2.5, 0.05, pos.z)
 		_foot_camera_yaw = rot_y
 	_cam_yaw_lag = rot_y
 	hud.show_toast("وصلت إلى: %s" % label)
