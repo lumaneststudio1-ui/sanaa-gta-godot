@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fetch CC0 glTF vehicles from Innerscene's public download endpoints.
 
-The game keeps procedural fallbacks, so a temporary asset-host outage does not
-block the Android build. The downloader accepts only GLB files (glTF magic).
+The Android build requires these source-controlled credits to resolve to real GLB files.
+The downloader accepts only GLB binaries (glTF magic) and fails closed if any model is unavailable.
 """
 from __future__ import annotations
 
@@ -54,8 +54,9 @@ def main() -> int:
                 if attempt < 2:
                     time.sleep(2 * (attempt + 1))
         if error is not None:
-            print(f"::warning::Optional 3D vehicle asset unavailable: {record['file']}: {error}", file=sys.stderr)
-    print(f"Prepared {downloaded}/{len(records)} optional CC0 vehicle models; missing models use procedural fallbacks.")
+            print(f"::error::Required 3D vehicle asset unavailable: {record['file']}: {error}", file=sys.stderr)
+            return 1
+    print(f"Prepared all {downloaded}/{len(records)} CC0 vehicle models.")
     return 0
 
 
