@@ -20,6 +20,7 @@ var wp_pos: Vector3 = Vector3.ZERO
 var wp_label: String = ""
 
 var _cam_yaw_lag: float = 0.0
+var _foot_camera_yaw: float = 0.0
 var _loc_timer: float = 0.0
 var _cached_loc: Dictionary = {"street": "شارع الزبيري", "area": "ميدان التحرير"}
 
@@ -83,6 +84,7 @@ func _on_start_game(v_idx: int) -> void:
 	in_vehicle = false
 	player.global_position = vehicle.global_position + Vector3(-2.5, -0.55, 0.0)
 	player.rotation.y = vehicle.rotation.y
+	_foot_camera_yaw = player.rotation.y
 	player.visible = true
 	player.set_physics_process(true)
 	hud.set_pedestrian_mode(true)
@@ -127,6 +129,7 @@ func _toggle_vehicle() -> void:
 		var side := vehicle.global_transform.basis.x
 		player.global_position = vehicle.global_position + side * 2.25 + Vector3(0.0, -0.55, 0.0)
 		player.rotation.y = vehicle.rotation.y
+		_foot_camera_yaw = player.rotation.y
 		player.velocity = Vector3.ZERO
 		player.visible = true
 		player.set_physics_process(true)
@@ -184,6 +187,7 @@ func _on_teleport(pos: Vector3, rot_y: float, label: String) -> void:
 	vehicle.angular_velocity = Vector3.ZERO
 	if player != null and not in_vehicle:
 		player.global_position = pos + Vector3(-2.5, -0.55, 0.0)
+		_foot_camera_yaw = rot_y
 	_cam_yaw_lag = rot_y
 	hud.show_toast("وصلت إلى: %s" % label)
 
@@ -219,7 +223,8 @@ func _process(delta: float) -> void:
 		vehicle.ctrl_boost = false
 		player.move_input = hud.foot_move
 		player.sprinting = hud.foot_sprint
-		player.camera_yaw = player.rotation.y
+		_foot_camera_yaw += hud.consume_look_delta() * 0.008
+		player.camera_yaw = _foot_camera_yaw
 		active_pos = player.global_position
 		audio.update_params(0.12, false, false)
 	else:
@@ -252,7 +257,7 @@ func _process(delta: float) -> void:
 func _update_camera(delta: float) -> void:
 	if started and not in_vehicle and player != null:
 		var ppos := player.global_position
-		var yaw := player.rotation.y
+		var yaw := _foot_camera_yaw
 		var forward := Vector3(sin(yaw), 0.0, cos(yaw))
 		var desired := ppos - forward * 5.6 + Vector3(0.0, 2.8, 0.0)
 		cam.global_position = cam.global_position.lerp(desired, clampf(delta * 7.0, 0.0, 1.0))
