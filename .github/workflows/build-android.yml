@@ -54,11 +54,10 @@ jobs:
           ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
           ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set -e
           mkdir -p "${HOME}/.android" "${HOME}/.config/godot"
-          if [[ -n "${ANDROID_RELEASE_KEYSTORE_BASE64}" && -n "${ANDROID_RELEASE_KEYSTORE_PASSWORD}" && -n "${ANDROID_RELEASE_KEY_ALIAS}" && -n "${ANDROID_RELEASE_KEY_PASSWORD}" ]]; then
+          if [[ -n "${ANDROID_RELEASE_KEYSTORE_BASE64}" && -n "${ANDROID_RELEASE_KEYSTORE_PASSWORD}" && -n "${ANDROID_RELEASE_KEY_ALIAS}" ]]; then
             KEYSTORE="${HOME}/.android/sanaa-release.keystore"
             printf '%s' "${ANDROID_RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE}"
             test -s "${KEYSTORE}"
@@ -70,7 +69,7 @@ jobs:
           replacements = {
               'keystore/release=""': f'keystore/release="{os.environ["HOME"]}/.android/sanaa-release.keystore"',
               'keystore/release_user=""': f'keystore/release_user="{os.environ["ANDROID_RELEASE_KEY_ALIAS"]}"',
-              'keystore/release_password=""': f'keystore/release_password="{os.environ["ANDROID_RELEASE_KEY_PASSWORD"]}"',
+              'keystore/release_password=""': f'keystore/release_password="{os.environ["ANDROID_RELEASE_KEYSTORE_PASSWORD"]}"',
           }
           for old, new in replacements.items():
               if old not in text:
