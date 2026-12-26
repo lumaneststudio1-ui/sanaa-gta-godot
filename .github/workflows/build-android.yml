@@ -117,11 +117,15 @@ jobs:
         run: |
           set -e
           mkdir -p build
-          python3 -m unittest discover -s tests -v
           python3 scripts/download_sanaa_photos.py
           python3 scripts/download_vehicle_models.py
           python3 -m py_compile scripts/*.py tests/*.py
           test -s assets/photos/sanaa_street.jpg
+          test -s assets/models/sanaa_pickup.glb
+          test -s assets/models/sanaa_suv.glb
+          test -s assets/models/sanaa_sedan.glb
+          test -s assets/models/sanaa_van.glb
+          python3 -m unittest discover -s tests -v
           test -s assets/photos/bab_al_yemen.jpg
           test -s assets/photos/old_city_street.jpg
           godot --headless --verbose --import 2>&1 | tee import.log
