@@ -247,7 +247,7 @@ func _process(delta: float) -> void:
 		_loc_timer = 0.0
 		_cached_loc = world.find_current_location(active_pos.x, active_pos.z)
 
-	hud.update_telemetry(vehicle, _cached_loc, wp_active, wp_label, wp_dist, traffic.cars, wp_pos, delta, active_pos, started and not in_vehicle)
+	hud.update_telemetry(vehicle, _cached_loc, wp_active, wp_label, wp_dist, traffic.cars, wp_pos, delta, active_pos, player.rotation.y if started and not in_vehicle else vehicle.rotation.y, started and not in_vehicle)
 
 func _update_camera(delta: float) -> void:
 	if started and not in_vehicle and player != null:
