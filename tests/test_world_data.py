@@ -81,21 +81,41 @@ class PhotoAttributionTests(unittest.TestCase):
             self.assertTrue(image_path.is_file(), f"Missing photograph: {image_path.name}")
             self.assertTrue(image_path.read_bytes().startswith(b"\xff\xd8\xff"), f"Invalid JPEG: {image_path.name}")
 
-    def test_downloaded_vehicle_models_are_real_glb_files(self):
-        models = json.loads((ROOT / "assets/models/credits.json").read_text(encoding="utf-8"))
-        for model in models:
-            model_path = ROOT / "assets/models" / model["file"]
+    def test_downloaded_vehicle_models_are_real_glb_scenes(self):
+        records = json.loads((ROOT / "assets/models/credits.json").read_text(encoding="utf-8"))
+        hashes = set()
+        expected_wheels = {"Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"}
+        self.assertGreaterEqual(len(records), 8)
+        for record in records:
+            model_path = ROOT / "assets/models" / record["file"]
             self.assertTrue(model_path.is_file(), f"Missing vehicle model: {model_path.name}")
-            self.assertTrue(model_path.read_bytes().startswith(b"glTF"), f"Invalid GLB: {model_path.name}")
+            data = model_path.read_bytes()
+            self.assertGreater(len(data), 1000)
+            self.assertTrue(data.startswith(b"glTF"), f"Invalid GLB: {model_path.name}")
+            self.assertEqual(int.from_bytes(data[4:8], "little"), 2)
+            self.assertEqual(int.from_bytes(data[8:12], "little"), len(data))
+            chunk_length = int.from_bytes(data[12:16], "little")
+            chunk_type = int.from_bytes(data[16:20], "little")
+            self.assertEqual(chunk_type, 0x4E4F534A)
+            gltf = json.loads(data[20:20 + chunk_length].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+            names = {str(node.get("name", "")) for node in gltf.get("nodes", [])}
+            self.assertTrue(gltf.get("meshes"), f"No mesh geometry in {model_path.name}")
+            self.assertIn("Body", names, f"No Body node in {model_path.name}")
+            self.assertTrue(expected_wheels.issubset(names), f"Missing separate wheels in {model_path.name}")
+            self.assertFalse(any("bulk downloads are not allowed" in name.lower() for name in names))
+            digest = __import__("hashlib").sha256(data).hexdigest()
+            self.assertNotIn(digest, hashes, f"Duplicate vehicle geometry in {model_path.name}")
+            hashes.add(digest)
 
     def test_cc0_vehicle_models_have_source_records(self):
         models = json.loads((ROOT / "assets/models/credits.json").read_text(encoding="utf-8"))
-        self.assertGreaterEqual(len(models), 4)
+        self.assertGreaterEqual(len(models), 8)
         for model in models:
             self.assertTrue(model["file"].endswith(".glb"))
             self.assertEqual(model["license"], "CC0 1.0")
-            self.assertTrue(model["source"].startswith("https://www.innerscene.com/"))
-            self.assertTrue(model["slug"])
+            self.assertTrue(model["source"].startswith("https://toolbenchdev.com/gamedev/"))
+            self.assertTrue(model["source_page"].startswith("https://toolbenchdev.com/gamedev/"))
+            self.assertEqual(model["triangles"] > 0, True)
 
 
 if __name__ == "__main__":
