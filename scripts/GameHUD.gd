@@ -61,10 +61,17 @@ var splash_panel: ColorRect
 var garage_panel: ColorRect
 var map_panel: ColorRect
 var photos_panel: ColorRect
+var _ui_theme: Theme
 var _toast_timer: float = 0.0
 
 func setup_hud(map_data: Dictionary) -> void:
 	_map_data = map_data
+	var font_path := "res://assets/fonts/Cairo-Bold.ttf"
+	if ResourceLoader.exists(font_path):
+		var cairo_font := ResourceLoader.load(font_path) as Font
+		if cairo_font != null:
+			_ui_theme = Theme.new()
+			_ui_theme.default_font = cairo_font
 	_build_top_hud()
 	_build_touch_controls()
 	_build_toast()
@@ -72,6 +79,11 @@ func setup_hud(map_data: Dictionary) -> void:
 	_build_map_modal()
 	_build_splash()
 	_build_photo_gallery()
+
+
+func _apply_ui_theme(control: Control) -> void:
+	if _ui_theme != null:
+		control.theme = _ui_theme
 
 func _make_panel_style(bg: Color, border_col: Color = Color(1, 1, 1, 0.18), radius: int = 12, bw: int = 2) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -112,6 +124,7 @@ func _make_touch_pad(title: String, bg: Color, border_col: Color, sz: Vector2, f
 func _build_top_hud() -> void:
 	var root := MarginContainer.new()
 	root.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_apply_ui_theme(root)
 	root.add_theme_constant_override("margin_left", 18)
 	root.add_theme_constant_override("margin_right", 18)
 	root.add_theme_constant_override("margin_top", 12)
@@ -268,6 +281,7 @@ func _build_touch_controls() -> void:
 	# Bottom Left: Large Realistic Interactive Steering Wheel (264x264!) + switch to Arrows
 	var left_anchor := VBoxContainer.new()
 	left_anchor.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_apply_ui_theme(left_anchor)
 	left_anchor.offset_left = 20
 	left_anchor.offset_bottom = -14
 	left_anchor.offset_top = -325
@@ -308,6 +322,7 @@ func _build_touch_controls() -> void:
 	# Bottom Right: Auxiliary row (Horn, Turbo, Drift) + Realistic Pedals (Brake/R, Gas)
 	var right_anchor := VBoxContainer.new()
 	right_anchor.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_apply_ui_theme(right_anchor)
 	right_anchor.offset_right = -24
 	right_anchor.offset_bottom = -20
 	right_anchor.offset_left = -280
@@ -349,6 +364,7 @@ func _toggle_steer_mode() -> void:
 
 func _build_toast() -> void:
 	lbl_toast = Label.new()
+	_apply_ui_theme(lbl_toast)
 	lbl_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	lbl_toast.offset_top = -62
 	lbl_toast.offset_bottom = -24
@@ -373,6 +389,7 @@ func _build_garage_modal() -> void:
 	garage_panel = ColorRect.new()
 	garage_panel.color = Color(0.02, 0.04, 0.09, 0.82)
 	garage_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(garage_panel)
 	garage_panel.visible = false
 	add_child(garage_panel)
 
@@ -421,6 +438,7 @@ func _build_map_modal() -> void:
 	map_panel = ColorRect.new()
 	map_panel.color = Color(0.02, 0.04, 0.09, 0.86)
 	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(map_panel)
 	map_panel.visible = false
 	add_child(map_panel)
 
@@ -520,6 +538,7 @@ func _build_splash() -> void:
 	splash_panel = ColorRect.new()
 	splash_panel.color = Color(0.03, 0.05, 0.10, 0.80)
 	splash_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(splash_panel)
 	add_child(splash_panel)
 
 	# Real archive photograph of Sana'a is used as the title-screen backdrop.
@@ -604,6 +623,7 @@ func _build_photo_gallery() -> void:
 	photos_panel = ColorRect.new()
 	photos_panel.color = Color(0.015, 0.025, 0.055, 0.97)
 	photos_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(photos_panel)
 	photos_panel.visible = false
 	add_child(photos_panel)
 
