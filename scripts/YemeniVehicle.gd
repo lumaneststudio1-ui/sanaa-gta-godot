@@ -161,7 +161,10 @@ func _physics_process(delta: float) -> void:
 		for rw in rear_wheels:
 			rw.wheel_friction_slip = base_grip
 
-	engine_force = eng
+	# Godot VehicleBody3D uses local -Z as its engine-forward axis.
+	# Sana'a vehicle meshes, wheel layout and map heading use local +Z,
+	# so invert the force to make the accelerator move the car toward its nose.
+	engine_force = -eng
 	brake = brk
 
 	# Keep within playable Sana'a basin
