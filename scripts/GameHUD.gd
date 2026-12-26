@@ -911,6 +911,7 @@ func _update_wheel_from_pos(pos: Vector2) -> void:
 	# Clockwise rotation (+rad) = Right turn (-steer); Counter-clockwise (-rad) = Left turn (+steer)
 	_wheel_steer = clampf(-_wheel_angle_rad / MAX_WHEEL_RAD, -1.0, 1.0)
 
+func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
