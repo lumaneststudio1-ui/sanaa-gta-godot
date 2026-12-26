@@ -88,6 +88,8 @@ var is_boosting: bool = false
 func configure_vehicle(idx: int) -> void:
 	spec = CATALOG[posmod(idx, CATALOG.size())]
 	mass = float(spec["mass"])
+	# World and building bodies remain on layer 1; AI traffic uses layer 2.
+	collision_mask = collision_mask | 2
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, -0.45, 0.05)
 	linear_damp = 0.04
