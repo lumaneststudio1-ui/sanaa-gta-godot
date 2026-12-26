@@ -654,7 +654,7 @@ func _process(delta: float) -> void:
 	if wheel_sprite != null:
 		wheel_sprite.rotation_degrees = -steer_val * 140.0
 
-func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3) -> void:
+func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3, delta: float = 0.016) -> void:
 	lbl_speed.text = str(int(round(v.speed_kmh)))
 	lbl_gear.text = "R" if v.current_gear == -1 else ("N" if v.current_gear == 0 else str(v.current_gear))
 	rpm_bar.size.x = 140.0 * clampf(v.rpm_norm, 0.05, 1.0)
@@ -667,6 +667,6 @@ func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_lab
 	if wp_active:
 		lbl_wp.text = "الوجهة: %s (%d م)" % [wp_label, wp_dist]
 
-	minimap.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos)
+	minimap.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos, delta)
 	if map_panel.visible:
-		full_map.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos)
+		full_map.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos, delta)

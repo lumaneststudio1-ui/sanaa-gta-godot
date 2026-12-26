@@ -111,9 +111,9 @@ func _setup_lighting() -> void:
 
 	sun_light = DirectionalLight3D.new()
 	sun_light.shadow_enabled = true
-	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun_light.directional_shadow_max_distance = 180.0
-	sun_light.shadow_bias = 0.04
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun_light.directional_shadow_max_distance = 62.0
+	sun_light.shadow_bias = 0.05
 	add_child(sun_light)
 
 func apply_time_preset(idx: int) -> Dictionary:
@@ -243,8 +243,6 @@ func _add_road_mesh(road_list: Array, tex_path: String, y_h: float, alpha_val: f
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load(tex_path)
 	mat.roughness = 0.86
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 1.0, 1.0, alpha_val)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var mi := MeshInstance3D.new()
@@ -261,10 +259,7 @@ func _build_buildings() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		sts.append(st)
 
-	var col_body := StaticBody3D.new()
-	col_body.name = "BuildingsCollider"
-	add_child(col_body)
-
+	var chunk_bodies: Dictionary = {}
 	var mosque_list: Array = []
 	var tank_list: Array = []
 
@@ -280,13 +275,23 @@ func _build_buildings() -> void:
 
 		_append_box_to_st(sts[style], bx, bz, bw, bh, bd, -ang)
 
-		# Real 3D physics collider for building!
+		# Chunked 200m x 200m StaticBody3D tiles for ultra-fast mobile physics broadphase!
+		var ckey := Vector2i(int(floor(bx / 200.0)), int(floor(bz / 200.0)))
+		var cb: StaticBody3D
+		if chunk_bodies.has(ckey):
+			cb = chunk_bodies[ckey]
+		else:
+			cb = StaticBody3D.new()
+			cb.name = "BldgChunk_%d_%d" % [ckey.x, ckey.y]
+			add_child(cb)
+			chunk_bodies[ckey] = cb
+
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(bw, bh, bd)
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
 		cs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(bx, bh * 0.5, bz))
-		col_body.add_child(cs)
+		cb.add_child(cs)
 
 		if style == 3:
 			mosque_list.append(b)
@@ -310,6 +315,7 @@ func _build_buildings() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
 	# Instanced Sana'a rooftop water tanks (خزانات المياه فوق أسطح البيوت)

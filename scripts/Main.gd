@@ -173,7 +173,7 @@ func _process(delta: float) -> void:
 		_loc_timer = 0.0
 		_cached_loc = world.find_current_location(vehicle.global_position.x, vehicle.global_position.z)
 
-	hud.update_telemetry(vehicle, _cached_loc, wp_active, wp_label, wp_dist, traffic.cars, wp_pos)
+	hud.update_telemetry(vehicle, _cached_loc, wp_active, wp_label, wp_dist, traffic.cars, wp_pos, delta)
 
 func _update_camera(delta: float) -> void:
 	var vpos := vehicle.global_position
