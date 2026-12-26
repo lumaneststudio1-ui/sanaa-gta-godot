@@ -10,7 +10,7 @@ const CATALOG := [
 		"name": "شاص 4x4",
 		"tagline": "عزم جبار وثبات مع نظام تعليق قوي",
 		"mass": 1600.0,
-		"engine_power": 82.0,
+		"engine_power": 820.0,
 		"brake_power": 48.0,
 		"max_kmh": 160.0,
 		"drive": "all",
@@ -24,7 +24,7 @@ const CATALOG := [
 		"name": "حبة وربع 4x4",
 		"tagline": "خفة حركة والتفاف سريع في الزحمة",
 		"mass": 1450.0,
-		"engine_power": 76.0,
+		"engine_power": 760.0,
 		"brake_power": 44.0,
 		"max_kmh": 168.0,
 		"drive": "all",
@@ -38,7 +38,7 @@ const CATALOG := [
 		"name": "تاكسي صنعاء",
 		"tagline": "الأسرع في شارع الزبيري والدريفت",
 		"mass": 1320.0,
-		"engine_power": 72.0,
+		"engine_power": 720.0,
 		"brake_power": 42.0,
 		"max_kmh": 185.0,
 		"drive": "front",
@@ -52,7 +52,7 @@ const CATALOG := [
 		"name": "باص خط (دباب)",
 		"tagline": "فرزة التحرير — باب اليمن — الزبيري",
 		"mass": 2250.0,
-		"engine_power": 108.0,
+		"engine_power": 1080.0,
 		"brake_power": 62.0,
 		"max_kmh": 135.0,
 		"drive": "rear",
@@ -161,10 +161,9 @@ func _physics_process(delta: float) -> void:
 		for rw in rear_wheels:
 			rw.wheel_friction_slip = base_grip
 
-	# Godot VehicleBody3D uses local -Z as its engine-forward axis.
-	# Sana'a vehicle meshes, wheel layout and map heading use local +Z,
-	# so invert the force to make the accelerator move the car toward its nose.
-	engine_force = -eng
+	# The physics smoke test verifies this chassis/wheel setup advances along local +Z
+	# with positive engine force, matching the visible front of the Sana'a vehicle models.
+	engine_force = eng
 	brake = brk
 
 	# Keep within playable Sana'a basin
