@@ -431,17 +431,23 @@ func set_pedestrian_mode(enabled: bool) -> void:
 	btn_steer_mode.visible = not enabled
 	ctrl_gas.get_parent().get_parent().visible = not enabled
 	foot_controls.visible = enabled
-	foot_action_controls.visible = enabled
+	foot_action_controls.visible = true
+	btn_jump.visible = enabled
 	_clear_all_touches()
 	throttle = 0.0
 	brake_val = 0.0
 	steer_val = 0.0
 	foot_move = Vector2.ZERO
+	set_interaction_hint(true)
 
 func set_interaction_hint(can_enter: bool) -> void:
 	if btn_interact != null:
-		btn_interact.text = "اركب السيارة" if can_enter else "اقترب من السيارة"
-		btn_interact.disabled = not can_enter
+		if pedestrian_mode:
+			btn_interact.text = "اركب السيارة" if can_enter else "اقترب من السيارة"
+			btn_interact.disabled = not can_enter
+		else:
+			btn_interact.text = "انزل من السيارة"
+			btn_interact.disabled = false
 
 func _toggle_steer_mode() -> void:
 	_steer_mode_wheel = not _steer_mode_wheel
