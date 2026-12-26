@@ -79,7 +79,7 @@ class PhotoAttributionTests(unittest.TestCase):
         for record in records:
             image_path = ROOT / "assets/photos" / record["file"]
             self.assertTrue(image_path.is_file(), f"Missing photograph: {image_path.name}")
-            self.assertTrue(image_path.read_bytes().startswith(b"\\xff\\xd8\\xff"), f"Invalid JPEG: {image_path.name}")
+            self.assertTrue(image_path.read_bytes().startswith(b"\xff\xd8\xff"), f"Invalid JPEG: {image_path.name}")
 
     def test_downloaded_vehicle_models_are_real_glb_files(self):
         models = json.loads((ROOT / "assets/models/credits.json").read_text(encoding="utf-8"))
