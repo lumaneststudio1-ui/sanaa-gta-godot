@@ -1,33 +1,35 @@
 # صنعاء GTA 3D
 
-A Godot 4.3 Android driving game built around an OpenStreetMap-derived model of central Sana'a.
+An Android open-world 3D gameplay prototype built with Godot 4.3 around an OpenStreetMap-derived model of central Sana'a.
 
-## Current game systems
+## Playable systems
 
-- Drivable 4x4 pickup, SUV, sedan taxi and route minibus/bus.
-- VehicleBody3D chassis and four VehicleWheel3D suspension/traction wheels.
-- Touch steering wheel, optional arrow steering, accelerator, brake, handbrake, horn and boost.
-- Follow, hood, panorama and overhead camera modes.
+- Third-person pedestrian character with collision, gravity, walking, sprinting and jumping.
+- Mobile on-foot D-pad, sprint/jump buttons, and right-side drag camera control.
+- Proximity-based enter/exit interaction with the player's vehicle.
+- Switchable pedestrian and driving control layouts.
+- Drivable 4x4 pickup, SUV, taxi and route minibus.
+- VehicleBody3D chassis with four VehicleWheel3D suspension/traction wheels.
+- Mobile steering wheel or arrow steering, accelerator, brake/reverse, handbrake, horn and boost.
+- Follow, hood, panorama and overhead vehicle camera modes.
 - Day, sunset and night lighting presets.
 - In-city AI traffic using bounded road paths.
-- Searchable city landmarks, teleport points and waypoint guidance.
+- City landmarks, teleport points and waypoint guidance.
 - Satellite-backed mini-map and full map.
-- Archive photo gallery with photographer, date and reuse-license information.
+- Sana'a archive photo gallery with photographer, date and license attribution.
 
 ## Build
 
-The repository workflow builds an Android ARM64 APK with Godot 4.3 and Android Build Tools 34.
+The GitHub Actions workflow builds an Android ARM64 APK with Godot 4.3 and Android Build Tools 34 (package `com.alisalah.sanaagta`, version 1.4.0 / versionCode 7).
 
-The workflow downloads the reproducible photo and optional GLB assets, runs Python validation, imports the project, runs a headless scene smoke test, exports the APK and checks its Android package/version metadata.
+The workflow downloads and verifies the photo and eight CC0 GLB vehicle assets, runs Python validation, imports the project, runs a headless scene smoke test, exports the APK and checks Android package/version metadata.
 
-Run the data tests locally with:
+Run data tests locally with:
 
 ```bash
 python3 -m unittest discover -s tests -v
 python3 -m py_compile scripts/*.py tests/*.py
 ```
-
-The Sana'a photo downloader and all four GLB vehicle downloads are required in CI. The workflow verifies JPEG/GLB signatures before import so the Android package cannot silently fall back to placeholder vehicles. Procedural meshes remain only as a development fallback when opening the project without running the asset-preparation scripts.
 
 ## City-data attribution
 
@@ -37,8 +39,8 @@ Map geometry is derived from © OpenStreetMap contributors and distributed under
 
 See [ASSET_CREDITS.md](ASSET_CREDITS.md) for photo and vehicle-model sources, authors, and licenses.
 
-## Important limitations
+## Current development limits
 
-This project is a driving-game prototype with a real city-data foundation. Godot's built-in VehicleBody3D has documented handling limitations; vehicle parameters are tuned for playable mobile driving, not a validated real-world vehicle dynamics simulation. City traffic follows curated road polylines and is not yet a full traffic simulation with lights, lane rules, or collision-aware intersections.
+This is the first open-world gameplay slice, not a finished GTA-scale game and not feature-equivalent to QTA 5. The pedestrian character currently uses a procedural placeholder model. Story missions, combat/weapons, civilian pedestrian NPCs, shops/interiors, police/wanted system, save progression and a full visual rebuild of city buildings are not implemented yet.
 
-The archive photographs are references of Sana'a at their stated capture dates, not live imagery and not a claim that every pictured street is current. Imported CC0 models are generic unbranded vehicles selected to match local traffic categories; they are not manufacturer-authenticated Toyota or bus assets.
+Traffic uses curated road paths rather than a full traffic simulation with signals, lane rules and collision-aware intersections. Vehicle handling is tuned for playable mobile driving, not validated real-world vehicle dynamics. The archival Sana'a photographs are reference images at their stated capture dates, not live street imagery. Imported vehicle models are generic and unbranded, not manufacturer-authenticated Toyota scans.
