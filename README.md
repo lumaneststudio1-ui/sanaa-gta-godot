@@ -27,7 +27,7 @@ python3 -m unittest discover -s tests -v
 python3 -m py_compile scripts/*.py tests/*.py
 ```
 
-The GLB vehicle downloader is optional by design: if an external model host is unavailable, the game retains procedural vehicle meshes and can still be built. The Sana'a photo downloader is required because the archive photos appear on the title screen and in the in-game gallery.
+The Sana'a photo downloader and all four GLB vehicle downloads are required in CI. The workflow verifies JPEG/GLB signatures before import so the Android package cannot silently fall back to placeholder vehicles. Procedural meshes remain only as a development fallback when opening the project without running the asset-preparation scripts.
 
 ## City-data attribution
 
