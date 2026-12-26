@@ -84,6 +84,7 @@ var rpm_norm: float = 0.18
 var turbo_charge: float = 100.0
 var is_drifting: bool = false
 var is_boosting: bool = false
+var use_imported_visual_model: bool = true
 
 func configure_vehicle(idx: int) -> void:
 	spec = CATALOG[posmod(idx, CATALOG.size())]
@@ -515,7 +516,7 @@ func _build_chassis_and_wheels(vid: String) -> void:
 			imported_path = "res://assets/models/sanaa_taxi.glb"
 		"bus":
 			imported_path = "res://assets/models/sanaa_van.glb"
-	if ResourceLoader.exists(imported_path):
+	if use_imported_visual_model and ResourceLoader.exists(imported_path):
 		var imported_scene := ResourceLoader.load(imported_path) as PackedScene
 		if imported_scene != null:
 			var imported_model := imported_scene.instantiate() as Node3D
