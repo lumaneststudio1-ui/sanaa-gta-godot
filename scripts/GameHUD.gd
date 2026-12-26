@@ -963,19 +963,21 @@ func _process(delta: float) -> void:
 		else:
 			wheel_sprite.rotation = -steer_val * MAX_WHEEL_RAD
 
-func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3, delta: float = 0.016) -> void:
-	lbl_speed.text = str(int(round(v.speed_kmh)))
-	lbl_gear.text = "R" if v.current_gear == -1 else ("N" if v.current_gear == 0 else str(v.current_gear))
-	rpm_bar.size.x = 140.0 * clampf(v.rpm_norm, 0.05, 1.0)
-	turbo_bar.size.x = 140.0 * clampf(v.turbo_charge / 100.0, 0.0, 1.0)
+func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3, delta: float = 0.016, actor_pos: Vector3 = Vector3.ZERO, actor_rot: float = 0.0, pedestrian: bool = false) -> void:
+	var display_pos := actor_pos if pedestrian else v.global_position
+	var display_rot := actor_rot if pedestrian else v.rotation.y
+	lbl_speed.text = "—" if pedestrian else str(int(round(v.speed_kmh)))
+	lbl_gear.text = "شخص" if pedestrian else ("R" if v.current_gear == -1 else ("N" if v.current_gear == 0 else str(v.current_gear)))
+	rpm_bar.size.x = 140.0 * (0.0 if pedestrian else clampf(v.rpm_norm, 0.05, 1.0))
+	turbo_bar.size.x = 140.0 * (0.0 if pedestrian else clampf(v.turbo_charge / 100.0, 0.0, 1.0))
 
 	lbl_street.text = str(loc.get("street", "شارع الزبيري"))
-	lbl_area.text = "قرب %s • %s" % [str(loc.get("area", "التحرير")), str(v.spec["name"])]
+	lbl_area.text = "على الأقدام • %s" % str(loc.get("area", "وسط صنعاء")) if pedestrian else "قرب %s • %s" % [str(loc.get("area", "التحرير")), str(v.spec["name"])]
 
 	lbl_wp.visible = wp_active
 	if wp_active:
 		lbl_wp.text = "الوجهة: %s (%d م)" % [wp_label, wp_dist]
 
-	minimap.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos, delta)
+	minimap.update_state(display_pos, display_rot, traffic, wp_active, wp_pos, delta)
 	if map_panel.visible:
-		full_map.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos, delta)
+		full_map.update_state(display_pos, display_rot, traffic, wp_active, wp_pos, delta)
