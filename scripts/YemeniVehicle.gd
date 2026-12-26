@@ -144,8 +144,8 @@ func _physics_process(delta: float) -> void:
 		elif forward_speed > -14.0:
 			eng = -ctrl_brake * max_power * 0.58
 	else:
-		# Smooth coasting engine brake
-		brk = 0.65
+		# Hold rock-solid at standstill; smooth coasting at speed
+		brk = 8.0 if speed_kmh < 2.2 else 0.65
 
 	# Real Handbrake Drift: lowers rear tire lateral grip & lets you hold sweeping drifts!
 	var base_grip := float(spec["grip"])

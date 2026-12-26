@@ -36,7 +36,7 @@ def gen_asphalt(filename, kind="two_way"):
         g0 = max(35, min(210, base[1] - darken + dust_g))
         b0 = max(35, min(200, base[2] - darken + dust_b))
         for y in range(H):
-            n = rng.randint(-9, 9)
+            n = rng.randint(-3, 3)
             px[x, y] = (max(20, min(240, r0 + n)), max(20, min(240, g0 + n)), max(20, min(240, b0 + n)))
 
     # Concrete sidewalks & authentic Sana'a black/white curbs

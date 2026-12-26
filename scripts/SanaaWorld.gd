@@ -159,7 +159,7 @@ func _build_ground_and_satellite() -> void:
 	outer_mat.roughness = 0.96
 	outer_plane.material = outer_mat
 	outer_mesh.mesh = outer_plane
-	outer_mesh.position = Vector3(0.0, -0.06, 0.0)
+	outer_mesh.position = Vector3(0.0, -0.35, 0.0)
 	add_child(outer_mesh)
 
 	# Exact 1:1 REAL Zoom-17 Satellite Photography of Central Sana'a!
@@ -171,10 +171,11 @@ func _build_ground_and_satellite() -> void:
 		sat_plane.size = Vector2(float(sat["width"]), float(sat["height"]))
 		var sat_mat := StandardMaterial3D.new()
 		sat_mat.albedo_texture = sat_tex
+		sat_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		sat_mat.roughness = 0.94
 		sat_plane.material = sat_mat
 		sat_mesh.mesh = sat_plane
-		sat_mesh.position = Vector3(float(sat["centerX"]), 0.01, float(sat["centerZ"]))
+		sat_mesh.position = Vector3(float(sat["centerX"]), -0.12, float(sat["centerZ"]))
 		add_child(sat_mesh)
 
 func _build_roads() -> void:
@@ -191,16 +192,17 @@ func _build_roads() -> void:
 		else:
 			two_way.append(r)
 
-	_add_road_mesh(side_roads, "res://assets/textures/tex_asphalt_side.png", 0.04, 0.85)
-	_add_road_mesh(two_way, "res://assets/textures/tex_asphalt_two_way.png", 0.07, 0.95)
-	_add_road_mesh(one_way, "res://assets/textures/tex_asphalt_one_way.png", 0.10, 0.96)
+	_add_road_mesh(side_roads, "res://assets/textures/tex_asphalt_side.png", -0.05, 1.0)
+	_add_road_mesh(two_way, "res://assets/textures/tex_asphalt_two_way.png", -0.015, 1.0)
+	_add_road_mesh(one_way, "res://assets/textures/tex_asphalt_one_way.png", 0.015, 1.0)
 
-func _add_road_mesh(road_list: Array, tex_path: String, y_h: float, alpha_val: float) -> void:
+func _add_road_mesh(road_list: Array, tex_path: String, y_h: float, _alpha_val: float) -> void:
 	if road_list.is_empty():
 		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var up := Vector3.UP
+	var seg_counter: int = 0
 
 	for r in road_list:
 		var pts: Array = r.get("p", [])
@@ -218,19 +220,21 @@ func _add_road_mesh(road_list: Array, tex_path: String, y_h: float, alpha_val: f
 				continue
 			var nx := (-dz / seg_len) * hw
 			var nz := (dx / seg_len) * hw
-			var ex := (dx / seg_len) * (hw * 0.35)
-			var ez := (dz / seg_len) * (hw * 0.35)
+			var ex := (dx / seg_len) * (hw * 0.14)
+			var ez := (dz / seg_len) * (hw * 0.14)
+			# Tiny unique micro-height per segment eliminates Z-fighting shimmer at joints!
+			var yy := y_h + float(seg_counter % 9) * 0.0022
+			seg_counter += 1
 
-			var p1 := Vector3(ax - ex + nx, y_h, az - ez + nz)
-			var p2 := Vector3(ax - ex - nx, y_h, az - ez - nz)
-			var p3 := Vector3(bx + ex + nx, y_h, bz + ez + nz)
-			var p4 := Vector3(bx + ex - nx, y_h, bz + ez - nz)
+			var p1 := Vector3(ax - ex + nx, yy, az - ez + nz)
+			var p2 := Vector3(ax - ex - nx, yy, az - ez - nz)
+			var p3 := Vector3(bx + ex + nx, yy, bz + ez + nz)
+			var p4 := Vector3(bx + ex - nx, yy, bz + ez - nz)
 
 			var v0 := dist_acc / 16.0
 			var v1 := (dist_acc + seg_len) / 16.0
 			dist_acc += seg_len
 
-			# Godot front-face winding is clockwise when viewed from above (+Y)
 			st.set_normal(up); st.set_uv(Vector2(0.0, v0)); st.add_vertex(p1)
 			st.set_normal(up); st.set_uv(Vector2(1.0, v0)); st.add_vertex(p2)
 			st.set_normal(up); st.set_uv(Vector2(0.0, v1)); st.add_vertex(p3)
@@ -242,7 +246,8 @@ func _add_road_mesh(road_list: Array, tex_path: String, y_h: float, alpha_val: f
 	var mesh := st.commit()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load(tex_path)
-	mat.roughness = 0.86
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.roughness = 0.88
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var mi := MeshInstance3D.new()
@@ -310,6 +315,7 @@ func _build_buildings() -> void:
 			continue
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = load(tex_paths[s])
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mat.roughness = 0.80
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var mi := MeshInstance3D.new()

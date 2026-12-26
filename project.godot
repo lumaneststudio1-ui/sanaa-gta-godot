@@ -33,6 +33,12 @@ pointing/emulate_mouse_from_touch=true
 
 locale/fallback="ar"
 
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true
+}
+
 [physics]
 
 common/physics_ticks_per_second=60
