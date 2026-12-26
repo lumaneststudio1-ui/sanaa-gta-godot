@@ -60,6 +60,15 @@ class PhotoAttributionTests(unittest.TestCase):
             self.assertTrue(photo["source_page"].startswith("https://commons.wikimedia.org/"))
             self.assertTrue(photo["license_url"].startswith("https://creativecommons.org/"))
 
+    def test_cc0_vehicle_models_have_source_records(self):
+        models = json.loads((ROOT / "assets/models/credits.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(models), 4)
+        for model in models:
+            self.assertTrue(model["file"].endswith(".glb"))
+            self.assertEqual(model["license"], "CC0 1.0")
+            self.assertTrue(model["source"].startswith("https://www.innerscene.com/"))
+            self.assertTrue(model["slug"])
+
 
 if __name__ == "__main__":
     unittest.main()
