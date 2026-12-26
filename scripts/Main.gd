@@ -145,7 +145,7 @@ func _toggle_vehicle() -> void:
 		player.visible = false
 		player.set_physics_process(false)
 		vehicle.ctrl_throttle = 0.0
-		vehicle.ctrl_brake = 1.0
+		vehicle.ctrl_brake = 0.0
 		hud.set_pedestrian_mode(false)
 		hud.show_toast("قد السيارة — اضغط زر التفاعل للنزول")
 
@@ -217,7 +217,7 @@ func _process(delta: float) -> void:
 		audio.update_params(vehicle.rpm_norm, hud.horn, vehicle.is_drifting)
 	elif started:
 		vehicle.ctrl_throttle = 0.0
-		vehicle.ctrl_brake = 1.0
+		vehicle.ctrl_brake = 0.0
 		vehicle.ctrl_steer = 0.0
 		vehicle.ctrl_handbrake = false
 		vehicle.ctrl_boost = false
@@ -229,7 +229,7 @@ func _process(delta: float) -> void:
 		audio.update_params(0.12, false, false)
 	else:
 		vehicle.ctrl_throttle = 0.0
-		vehicle.ctrl_brake = 1.0
+		vehicle.ctrl_brake = 0.0
 		audio.update_params(0.18, false, false)
 
 	if started and not in_vehicle:
