@@ -92,7 +92,7 @@ func _on_start_game(v_idx: int) -> void:
 	hud.show_toast("تحرك بحرية — اقترب من السيارة واضغط (اركب السيارة)")
 
 func _spawn_vehicle(idx: int, override_pos: Variant = null, override_rot: Variant = null) -> void:
-	var pos := Vector3(-94.3, 0.85, 292.6)
+	var pos := Vector3(-94.3, 0.0, 292.6)
 	var rot_y := 1.95
 	if vehicle != null:
 		pos = vehicle.global_position
@@ -115,7 +115,7 @@ func _spawn_vehicle(idx: int, override_pos: Variant = null, override_rot: Varian
 	audio.set_vehicle_tone(str(vehicle.spec["id"]))
 	_cam_yaw_lag = rot_y
 	if player != null and started and not in_vehicle:
-		player.global_position = vehicle.global_position + Vector3(-2.5, -0.55, 0.0)
+		player.global_position = vehicle.global_position + Vector3(-2.5, 0.05, 0.0)
 	if started:
 		hud.show_toast("تم اختيار: %s" % str(vehicle.spec["name"]))
 
