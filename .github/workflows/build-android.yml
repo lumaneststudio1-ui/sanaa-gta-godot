@@ -3,6 +3,8 @@ name: Build Sanaa GTA Android APK (Godot 4.3)
 on:
   push:
     branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
@@ -137,7 +139,7 @@ jobs:
           path: build/SanaaGTA-arm64.apk
 
       - name: Publish GitHub Release with Direct APK Download
-        if: env.BUILD_MODE == 'release'
+        if: github.event_name != 'pull_request' && env.BUILD_MODE == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
