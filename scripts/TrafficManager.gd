@@ -91,22 +91,31 @@ func _build_car_mesh(seed_idx: int, glass_mat: Material, head_mat: Material, tai
 	root.collision_mask = 1
 	root.sync_to_physics = true
 	var is_taxi := seed_idx % 4 == 0
-	var is_bus := seed_idx % 5 == 1
-	var is_pickup := not is_bus and seed_idx % 6 == 2
+	var is_minibus := seed_idx % 5 == 1
+	var is_large_bus := seed_idx % 17 == 9
+	var is_bus := is_minibus or is_large_bus
+	var is_pickup := not is_bus and not is_taxi and seed_idx % 6 == 2
 
-	# Dynamic-looking traffic keeps a physics hitbox so the player can bump
-	# vehicles instead of driving through decorative meshes.
+	# Physical hitboxes make the drivable player car collide with moving traffic.
 	var hitbox := CollisionShape3D.new()
 	var hitbox_shape := BoxShape3D.new()
-	hitbox_shape.size = Vector3(1.95, 2.25 if is_bus else 1.65, 4.8)
+	hitbox_shape.size = Vector3(
+		2.8 if is_large_bus else (1.95 if is_minibus else 2.1),
+		3.2 if is_large_bus else (2.2 if is_minibus else 1.75),
+		11.4 if is_large_bus else (5.0 if is_minibus else (5.3 if is_pickup else 4.8))
+	)
 	hitbox.shape = hitbox_shape
-	hitbox.position.y = 1.02 if is_bus else 0.82
+	hitbox.position.y = 1.55 if is_large_bus else (1.02 if is_minibus else 0.88)
 	root.add_child(hitbox)
 
 	var body_color: Color = COLORS[0] if is_taxi else COLORS[(seed_idx * 3 + 1) % COLORS.size()]
-	var imported_path := "res://assets/models/sanaa_van.glb" if is_bus else (
-		"res://assets/models/sanaa_pickup.glb" if is_pickup else (
-			"res://assets/models/sanaa_sedan.glb" if is_taxi else "res://assets/models/sanaa_suv.glb"
+	var imported_path := "res://assets/models/sanaa_taxi.glb" if is_taxi else (
+		"res://assets/models/sanaa_bus.glb" if is_large_bus else (
+			"res://assets/models/sanaa_van.glb" if is_minibus else (
+				"res://assets/models/sanaa_pickup.glb" if is_pickup else (
+					"res://assets/models/sanaa_sedan.glb" if seed_idx % 2 == 0 else "res://assets/models/sanaa_suv.glb"
+				)
+			)
 		)
 	)
 	if ResourceLoader.exists(imported_path):
@@ -114,12 +123,13 @@ func _build_car_mesh(seed_idx: int, glass_mat: Material, head_mat: Material, tai
 		if imported_scene != null:
 			var imported_model := imported_scene.instantiate() as Node3D
 			if imported_model != null:
-				# glTF assets face -Z; the game traffic convention faces +Z.
-				imported_model.rotation.y = PI
+				# Toolbench vehicles are modelled in real-world metres, face +Z,
+				# and expose four separate wheel nodes with centred origins.
+				imported_model.rotation.y = 0.0
 				root.add_child(imported_model)
-				if is_taxi:
-					var roof_sign_mat := _make_mat(Color(0.98, 0.76, 0.035), 0.3, 0.08)
-					_box(root, Vector3(0.62, 0.16, 0.25), Vector3(0.0, 1.72, 0.05), roof_sign_mat)
+				var wheel_nodes: Array[Node3D] = []
+				_collect_model_wheels(imported_model, wheel_nodes)
+				root.set_meta("wheel_nodes", wheel_nodes)
 				return root
 
 	var body_mat := _make_mat(body_color, 0.32, 0.18)
@@ -179,11 +189,13 @@ func _build_car_mesh(seed_idx: int, glass_mat: Material, head_mat: Material, tai
 	var rim_mat := _make_mat(Color(0.62, 0.66, 0.70), 0.24, 0.86)
 	var wheel_radius := 0.37 if is_bus else (0.43 if is_pickup else 0.36)
 	var wheel_z := 1.48 if is_bus else 1.36
+	var visual_wheels: Array[Node3D] = []
 	for side in [-1.0, 1.0]:
 		for z_sign in [-1.0, 1.0]:
 			var wheel := Node3D.new()
 			wheel.position = Vector3(side * 0.94, wheel_radius, z_sign * wheel_z)
 			root.add_child(wheel)
+			visual_wheels.append(wheel)
 
 			var tire := MeshInstance3D.new()
 			var tire_mesh := CylinderMesh.new()
@@ -219,6 +231,13 @@ func _build_car_mesh(seed_idx: int, glass_mat: Material, head_mat: Material, tai
 			wheel.add_child(hub)
 
 	return root
+
+
+func _collect_model_wheels(node: Node, out: Array[Node3D]) -> void:
+	if node is Node3D and str(node.name).begins_with("Wheel_"):
+		out.append(node as Node3D)
+	for child in node.get_children():
+		_collect_model_wheels(child, out)
 
 func _make_mat(col: Color, rough: float = 0.28, metal: float = 0.25) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -286,3 +305,11 @@ func update_traffic(delta: float, player_pos: Vector3) -> void:
 		var node: Node3D = car["node"]
 		node.position = new_pos
 		node.rotation.y = atan2(cdx * dir_f, cdz * dir_f)
+
+		# The asset pack exports each wheel as a separate node. Spin them around
+		# their local X axle by the distance travelled, including reverse motion.
+		var travelled := float(car["speed"]) * speed_mul * delta * dir_f
+		var wheel_nodes: Array = node.get_meta("wheel_nodes", [])
+		for wheel in wheel_nodes:
+			if is_instance_valid(wheel):
+				(wheel as Node3D).rotate_object_local(Vector3.RIGHT, travelled / 0.36)
