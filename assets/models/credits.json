@@ -1,0 +1,34 @@
+[
+  {
+    "file": "sanaa_pickup.glb",
+    "title": "Pickup truck",
+    "slug": "pickup-truck-da45aa3f",
+    "license": "CC0 1.0",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/pickup-truck-da45aa3f",
+    "note": "Unbranded real-scale pickup exterior, approx. 5.36 m long."
+  },
+  {
+    "file": "sanaa_suv.glb",
+    "title": "Generic compact SUV",
+    "slug": "generic-compact-suv-9f157ee5",
+    "license": "CC0 1.0",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/generic-compact-suv-9f157ee5",
+    "note": "Unbranded real-scale compact SUV exterior."
+  },
+  {
+    "file": "sanaa_sedan.glb",
+    "title": "Silver four-door saloon with interior",
+    "slug": "four-door-saloon-car-silver-with-interior-0ee4e4ad",
+    "license": "CC0 1.0",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/four-door-saloon-car-silver-with-interior-0ee4e4ad",
+    "note": "Real-scale generic sedan with modeled cabin, glass, lamps, wheels and brakes."
+  },
+  {
+    "file": "sanaa_van.glb",
+    "title": "Medium panel van",
+    "slug": "panel-van-medium-34ef7cf5",
+    "license": "CC0 1.0",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/panel-van-medium-34ef7cf5",
+    "note": "Real-scale utility van with sliding door, twin rear doors, cab and wheels."
+  }
+]
