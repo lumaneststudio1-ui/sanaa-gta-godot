@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "assets" / "models"
 MANIFEST = MODEL_DIR / "credits.json"
-USER_AGENT = "SanaaGTA/1.3.0 (Godot Android build; CC0 Toolbench low-poly vehicles)"
+USER_AGENT = "SanaaGTA/1.4.0 (Godot Android build; CC0 Toolbench low-poly vehicles)"
 MAX_BYTES = 2 * 1024 * 1024
 REQUIRED_WHEELS = {"Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"}
 

@@ -148,6 +148,10 @@ jobs:
             exit 1
           fi
 
+          # Exercise VehicleBody3D physics on a real test floor and require measurable forward movement.
+          godot --headless --path . --script res://tests/vehicle_drive_smoke.gd --verbose 2>&1 | tee vehicle-drive.log
+          grep -F "VEHICLE_DRIVE_SMOKE: PASS" vehicle-drive.log
+
           if [[ "$BUILD_MODE" == "release" ]]; then
             godot --headless --verbose --export-release "Android" build/SanaaGTA-arm64.apk 2>&1 | tee export.log
           else
@@ -161,13 +165,13 @@ jobs:
           fi
           test -s build/SanaaGTA-arm64.apk
           "${ANDROID_HOME}/build-tools/34.0.0/aapt" dump badging build/SanaaGTA-arm64.apk > build/apk-metadata.txt
-          grep -F "package: name='com.alisalah.sanaagta' versionCode='6' versionName='1.3.0'" build/apk-metadata.txt
+          grep -F "package: name='com.alisalah.sanaagta' versionCode='7' versionName='1.4.0'" build/apk-metadata.txt
           ls -lh build/SanaaGTA-arm64.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SanaaGTA-arm64-v1.3.0-${{ env.BUILD_MODE }}
+          name: SanaaGTA-arm64-v1.4.0-${{ env.BUILD_MODE }}
           path: build/SanaaGTA-arm64.apk
 
       - name: Publish GitHub Release with Direct APK Download

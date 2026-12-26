@@ -20,13 +20,17 @@ These are archival references with the dates above. They are not represented as 
 
 ## 3D vehicle models
 
-The following unbranded generic GLB models are downloaded during Android builds. Their library pages state CC0 1.0 public-domain dedication.
+All eight unbranded low-poly vehicle GLBs are downloaded individually from the Toolbench Low-poly Vehicles Kit. The kit is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Each manifest record in `assets/models/credits.json` stores its exact source URL, dimensions, triangle count, and license.
 
-| In-game file | Model | License | Source |
-|---|---|---|---|
-| `sanaa_pickup.glb` | Pickup truck | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Innerscene](https://www.innerscene.com/tools/library/3d-parts/pickup-truck-da45aa3f) |
-| `sanaa_suv.glb` | Generic compact SUV | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Innerscene](https://www.innerscene.com/tools/library/3d-parts/generic-compact-suv-9f157ee5) |
-| `sanaa_sedan.glb` | Four-door saloon with interior | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Innerscene](https://www.innerscene.com/tools/library/3d-parts/four-door-saloon-car-silver-with-interior-0ee4e4ad) |
-| `sanaa_van.glb` | Medium panel van | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Innerscene](https://www.innerscene.com/tools/library/3d-parts/panel-van-medium-34ef7cf5) |
+| In-game file | Model | Source |
+|---|---|---|
+| `sanaa_sedan.glb` | Sedan | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
+| `sanaa_hatchback.glb` | Hatchback | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
+| `sanaa_suv.glb` | SUV | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
+| `sanaa_taxi.glb` | Taxi | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
+| `sanaa_pickup.glb` | Pickup truck | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
+| `sanaa_van.glb` | Van / minibus | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
+| `sanaa_bus.glb` | Bus | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
+| `sanaa_box_truck.glb` | Box truck | [Toolbench](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/) |
 
-The models are generic visual assets, not licensed manufacturer logos or factory-authenticated vehicle scans. Procedural fallbacks remain available if an optional download fails.
+These are generic game-ready models, not manufacturer-authenticated scans or branded Toyota vehicles. The player car's physics chassis and wheels remain independent of the visual GLB asset.

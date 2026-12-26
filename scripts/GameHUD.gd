@@ -9,6 +9,8 @@ signal sound_toggle_pressed
 signal teleport_requested(pos: Vector3, rot_y: float, label: String)
 signal waypoint_requested(pos: Vector3, label: String)
 signal waypoint_cleared
+signal interact_pressed
+signal jump_pressed
 
 # Live multi-touch + keyboard control outputs read by Main.gd
 var throttle: float = 0.0
@@ -17,6 +19,13 @@ var steer_val: float = 0.0
 var handbrake: bool = false
 var boost: bool = false
 var horn: bool = false
+var pedestrian_mode: bool = false
+var foot_move: Vector2 = Vector2.ZERO
+var foot_sprint: bool = false
+var foot_sprint_touch: bool = false
+var look_delta: float = 0.0
+var _look_finger: int = -1
+var _look_last_x: float = 0.0
 
 # Multi-touch finger assignment map: finger_index -> action_name
 var _finger_actions: Dictionary = {}
@@ -56,6 +65,15 @@ var ctrl_brake: PanelContainer
 var ctrl_drift: PanelContainer
 var ctrl_boost: PanelContainer
 var ctrl_horn: PanelContainer
+var foot_up: PanelContainer
+var foot_down: PanelContainer
+var foot_left: PanelContainer
+var foot_right: PanelContainer
+var foot_controls: Control
+var foot_action_controls: Control
+var btn_interact: Button
+var btn_jump: Button
+var btn_sprint: Button
 
 var splash_panel: ColorRect
 var garage_panel: ColorRect
@@ -74,6 +92,7 @@ func setup_hud(map_data: Dictionary) -> void:
 			_ui_theme.default_font = cairo_font
 	_build_top_hud()
 	_build_touch_controls()
+	_build_foot_controls()
 	_build_toast()
 	_build_garage_modal()
 	_build_map_modal()
@@ -352,6 +371,96 @@ func _build_touch_controls() -> void:
 	ctrl_gas = _make_touch_pad("بنزين", Color(0.06, 0.62, 0.42, 0.78), Color(0.28, 0.90, 0.66, 0.85), Vector2(84, 128), 18)
 	pedal_row.add_child(ctrl_brake)
 	pedal_row.add_child(ctrl_gas)
+
+
+func _build_foot_controls() -> void:
+	foot_controls = VBoxContainer.new()
+	foot_controls.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	foot_controls.offset_left = 22
+	foot_controls.offset_bottom = -18
+	foot_controls.offset_top = -218
+	foot_controls.offset_right = 232
+	foot_controls.alignment = BoxContainer.ALIGNMENT_END
+	foot_controls.add_theme_constant_override("separation", 4)
+	add_child(foot_controls)
+
+	var top_row := HBoxContainer.new()
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot_controls.add_child(top_row)
+	var top_spacer := Control.new()
+	top_spacer.custom_minimum_size.x = 68
+	top_row.add_child(top_spacer)
+	foot_up = _make_touch_pad("▲", Color(0.08, 0.16, 0.25, 0.82), Color(0.38, 0.68, 0.88, 0.8), Vector2(68, 62), 24)
+	top_row.add_child(foot_up)
+
+	var middle_row := HBoxContainer.new()
+	middle_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	middle_row.add_theme_constant_override("separation", 4)
+	foot_controls.add_child(middle_row)
+	foot_left = _make_touch_pad("◀", Color(0.08, 0.16, 0.25, 0.82), Color(0.38, 0.68, 0.88, 0.8), Vector2(68, 62), 24)
+	foot_right = _make_touch_pad("▶", Color(0.08, 0.16, 0.25, 0.82), Color(0.38, 0.68, 0.88, 0.8), Vector2(68, 62), 24)
+	middle_row.add_child(foot_left)
+	middle_row.add_child(foot_right)
+
+	var bottom_row := HBoxContainer.new()
+	bottom_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot_controls.add_child(bottom_row)
+	var bottom_spacer := Control.new()
+	bottom_spacer.custom_minimum_size.x = 68
+	bottom_row.add_child(bottom_spacer)
+	foot_down = _make_touch_pad("▼", Color(0.08, 0.16, 0.25, 0.82), Color(0.38, 0.68, 0.88, 0.8), Vector2(68, 62), 24)
+	bottom_row.add_child(foot_down)
+
+	foot_action_controls = HBoxContainer.new()
+	foot_action_controls.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	foot_action_controls.offset_right = -22
+	foot_action_controls.offset_bottom = -24
+	foot_action_controls.offset_left = -400
+	foot_action_controls.offset_top = -100
+	foot_action_controls.alignment = BoxContainer.ALIGNMENT_END
+	foot_action_controls.add_theme_constant_override("separation", 10)
+	add_child(foot_action_controls)
+	btn_jump = _make_btn("قفز", Color(0.10, 0.32, 0.55, 0.9), Vector2(84, 62), 17)
+	btn_jump.pressed.connect(func(): jump_pressed.emit())
+	foot_action_controls.add_child(btn_jump)
+	btn_sprint = _make_btn("ركض", Color(0.12, 0.30, 0.22, 0.92), Vector2(84, 62), 16)
+	btn_sprint.button_down.connect(func(): foot_sprint_touch = true)
+	btn_sprint.button_up.connect(func(): foot_sprint_touch = false)
+	foot_action_controls.add_child(btn_sprint)
+	btn_interact = _make_btn("اركب السيارة", Color(0.82, 0.48, 0.06, 0.94), Vector2(148, 62), 16)
+	btn_interact.pressed.connect(func(): interact_pressed.emit())
+	foot_action_controls.add_child(btn_interact)
+	foot_controls.visible = false
+	foot_action_controls.visible = false
+
+func set_pedestrian_mode(enabled: bool) -> void:
+	pedestrian_mode = enabled
+	wheel_panel.visible = not enabled and _steer_mode_wheel
+	arrows_box.visible = not enabled and not _steer_mode_wheel
+	btn_steer_mode.visible = not enabled
+	ctrl_gas.get_parent().get_parent().visible = not enabled
+	foot_controls.visible = enabled
+	foot_action_controls.visible = true
+	btn_jump.visible = enabled
+	btn_sprint.visible = enabled
+	foot_sprint_touch = false
+	look_delta = 0.0
+	_look_finger = -1
+	_clear_all_touches()
+	throttle = 0.0
+	brake_val = 0.0
+	steer_val = 0.0
+	foot_move = Vector2.ZERO
+	set_interaction_hint(true)
+
+func set_interaction_hint(can_enter: bool) -> void:
+	if btn_interact != null:
+		if pedestrian_mode:
+			btn_interact.text = "اركب السيارة" if can_enter else "اقترب من السيارة"
+			btn_interact.disabled = not can_enter
+		else:
+			btn_interact.text = "انزل من السيارة"
+			btn_interact.disabled = false
 
 func _toggle_steer_mode() -> void:
 	_steer_mode_wheel = not _steer_mode_wheel
@@ -758,6 +867,31 @@ func _input(event: InputEvent) -> void:
 	if _is_modal_open():
 		return
 
+	if pedestrian_mode:
+		if event is InputEventScreenTouch:
+			var foot_idx: int = event.index
+			if event.pressed:
+				var foot_pos: Vector2 = event.position
+				if foot_up.get_global_rect().has_point(foot_pos):
+					_finger_actions[foot_idx] = "foot_up"
+				elif foot_down.get_global_rect().has_point(foot_pos):
+					_finger_actions[foot_idx] = "foot_down"
+				elif foot_left.get_global_rect().has_point(foot_pos):
+					_finger_actions[foot_idx] = "foot_left"
+				elif foot_right.get_global_rect().has_point(foot_pos):
+					_finger_actions[foot_idx] = "foot_right"
+				elif not foot_action_controls.get_global_rect().has_point(foot_pos) and not foot_controls.get_global_rect().has_point(foot_pos) and foot_pos.x > get_viewport().get_visible_rect().size.x * 0.42:
+					_look_finger = foot_idx
+					_look_last_x = foot_pos.x
+			else:
+				_finger_actions.erase(foot_idx)
+				if foot_idx == _look_finger:
+					_look_finger = -1
+		elif event is InputEventScreenDrag and event.index == _look_finger:
+			look_delta += event.position.x - _look_last_x
+			_look_last_x = event.position.x
+		return
+
 	if event is InputEventScreenTouch:
 		var idx: int = event.index
 		var pos: Vector2 = event.position
@@ -804,11 +938,33 @@ func _update_wheel_from_pos(pos: Vector2) -> void:
 	# Clockwise rotation (+rad) = Right turn (-steer); Counter-clockwise (-rad) = Left turn (+steer)
 	_wheel_steer = clampf(-_wheel_angle_rad / MAX_WHEEL_RAD, -1.0, 1.0)
 
+
+func consume_look_delta() -> float:
+	var value := look_delta
+	look_delta = 0.0
+	return value
+
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			lbl_toast.visible = false
+
+	if pedestrian_mode:
+		var foot_vals := _finger_actions.values()
+		var horizontal := (1.0 if foot_vals.has("foot_right") else 0.0) - (1.0 if foot_vals.has("foot_left") else 0.0)
+		var vertical := (1.0 if foot_vals.has("foot_down") else 0.0) - (1.0 if foot_vals.has("foot_up") else 0.0)
+		horizontal += (1.0 if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) else 0.0)
+		vertical += (1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
+		foot_move = Vector2(horizontal, vertical).limit_length(1.0)
+		foot_sprint = foot_sprint_touch or Input.is_key_pressed(KEY_SHIFT)
+		throttle = 0.0
+		brake_val = 0.0
+		steer_val = 0.0
+		handbrake = false
+		boost = false
+		horn = false
+		return
 
 	# Combine Multi-Touch + Keyboard inputs smoothly
 	var vals := _finger_actions.values()
@@ -840,19 +996,21 @@ func _process(delta: float) -> void:
 		else:
 			wheel_sprite.rotation = -steer_val * MAX_WHEEL_RAD
 
-func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3, delta: float = 0.016) -> void:
-	lbl_speed.text = str(int(round(v.speed_kmh)))
-	lbl_gear.text = "R" if v.current_gear == -1 else ("N" if v.current_gear == 0 else str(v.current_gear))
-	rpm_bar.size.x = 140.0 * clampf(v.rpm_norm, 0.05, 1.0)
-	turbo_bar.size.x = 140.0 * clampf(v.turbo_charge / 100.0, 0.0, 1.0)
+func update_telemetry(v: YemeniVehicle, loc: Dictionary, wp_active: bool, wp_label: String, wp_dist: int, traffic: Array, wp_pos: Vector3, delta: float = 0.016, actor_pos: Vector3 = Vector3.ZERO, actor_rot: float = 0.0, pedestrian: bool = false) -> void:
+	var display_pos := actor_pos if pedestrian else v.global_position
+	var display_rot := actor_rot if pedestrian else v.rotation.y
+	lbl_speed.text = "—" if pedestrian else str(int(round(v.speed_kmh)))
+	lbl_gear.text = "شخص" if pedestrian else ("R" if v.current_gear == -1 else ("N" if v.current_gear == 0 else str(v.current_gear)))
+	rpm_bar.size.x = 140.0 * (0.0 if pedestrian else clampf(v.rpm_norm, 0.05, 1.0))
+	turbo_bar.size.x = 140.0 * (0.0 if pedestrian else clampf(v.turbo_charge / 100.0, 0.0, 1.0))
 
 	lbl_street.text = str(loc.get("street", "شارع الزبيري"))
-	lbl_area.text = "قرب %s • %s" % [str(loc.get("area", "التحرير")), str(v.spec["name"])]
+	lbl_area.text = "على الأقدام • %s" % str(loc.get("area", "وسط صنعاء")) if pedestrian else "قرب %s • %s" % [str(loc.get("area", "التحرير")), str(v.spec["name"])]
 
 	lbl_wp.visible = wp_active
 	if wp_active:
 		lbl_wp.text = "الوجهة: %s (%d م)" % [wp_label, wp_dist]
 
-	minimap.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos, delta)
+	minimap.update_state(display_pos, display_rot, traffic, wp_active, wp_pos, delta)
 	if map_panel.visible:
-		full_map.update_state(v.global_position, v.rotation.y, traffic, wp_active, wp_pos, delta)
+		full_map.update_state(display_pos, display_rot, traffic, wp_active, wp_pos, delta)
