@@ -73,6 +73,21 @@ class PhotoAttributionTests(unittest.TestCase):
             self.assertTrue(photo["source_page"].startswith("https://commons.wikimedia.org/"))
             self.assertTrue(photo["license_url"].startswith("https://creativecommons.org/"))
 
+
+    def test_downloaded_photographs_are_real_jpegs(self):
+        records = json.loads((ROOT / "assets/photos/credits.json").read_text(encoding="utf-8"))
+        for record in records:
+            image_path = ROOT / "assets/photos" / record["file"]
+            self.assertTrue(image_path.is_file(), f"Missing photograph: {image_path.name}")
+            self.assertTrue(image_path.read_bytes().startswith(b"\\xff\\xd8\\xff"), f"Invalid JPEG: {image_path.name}")
+
+    def test_downloaded_vehicle_models_are_real_glb_files(self):
+        models = json.loads((ROOT / "assets/models/credits.json").read_text(encoding="utf-8"))
+        for model in models:
+            model_path = ROOT / "assets/models" / model["file"]
+            self.assertTrue(model_path.is_file(), f"Missing vehicle model: {model_path.name}")
+            self.assertTrue(model_path.read_bytes().startswith(b"glTF"), f"Invalid GLB: {model_path.name}")
+
     def test_cc0_vehicle_models_have_source_records(self):
         models = json.loads((ROOT / "assets/models/credits.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(models), 4)
