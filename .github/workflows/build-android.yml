@@ -141,7 +141,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="$(sed -n 's/^version/name="\([^"]*\)"/\1/p' export_presets.cfg)"
+          VERSION="$(grep '^version/name=' export_presets.cfg | cut -d '"' -f 2)"
           TAG="v${VERSION}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::Release $TAG already exists. Increment version/name and version/code before publishing."
