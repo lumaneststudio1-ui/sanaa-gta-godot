@@ -60,16 +60,30 @@ var ctrl_horn: PanelContainer
 var splash_panel: ColorRect
 var garage_panel: ColorRect
 var map_panel: ColorRect
+var photos_panel: ColorRect
+var _ui_theme: Theme
 var _toast_timer: float = 0.0
 
 func setup_hud(map_data: Dictionary) -> void:
 	_map_data = map_data
+	var font_path := "res://assets/fonts/Cairo-Bold.ttf"
+	if ResourceLoader.exists(font_path):
+		var cairo_font := ResourceLoader.load(font_path) as Font
+		if cairo_font != null:
+			_ui_theme = Theme.new()
+			_ui_theme.default_font = cairo_font
 	_build_top_hud()
 	_build_touch_controls()
 	_build_toast()
 	_build_garage_modal()
 	_build_map_modal()
 	_build_splash()
+	_build_photo_gallery()
+
+
+func _apply_ui_theme(control: Control) -> void:
+	if _ui_theme != null:
+		control.theme = _ui_theme
 
 func _make_panel_style(bg: Color, border_col: Color = Color(1, 1, 1, 0.18), radius: int = 12, bw: int = 2) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -110,6 +124,7 @@ func _make_touch_pad(title: String, bg: Color, border_col: Color, sz: Vector2, f
 func _build_top_hud() -> void:
 	var root := MarginContainer.new()
 	root.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_apply_ui_theme(root)
 	root.add_theme_constant_override("margin_left", 18)
 	root.add_theme_constant_override("margin_right", 18)
 	root.add_theme_constant_override("margin_top", 12)
@@ -266,6 +281,7 @@ func _build_touch_controls() -> void:
 	# Bottom Left: Large Realistic Interactive Steering Wheel (264x264!) + switch to Arrows
 	var left_anchor := VBoxContainer.new()
 	left_anchor.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_apply_ui_theme(left_anchor)
 	left_anchor.offset_left = 20
 	left_anchor.offset_bottom = -14
 	left_anchor.offset_top = -325
@@ -306,6 +322,7 @@ func _build_touch_controls() -> void:
 	# Bottom Right: Auxiliary row (Horn, Turbo, Drift) + Realistic Pedals (Brake/R, Gas)
 	var right_anchor := VBoxContainer.new()
 	right_anchor.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_apply_ui_theme(right_anchor)
 	right_anchor.offset_right = -24
 	right_anchor.offset_bottom = -20
 	right_anchor.offset_left = -280
@@ -347,6 +364,7 @@ func _toggle_steer_mode() -> void:
 
 func _build_toast() -> void:
 	lbl_toast = Label.new()
+	_apply_ui_theme(lbl_toast)
 	lbl_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	lbl_toast.offset_top = -62
 	lbl_toast.offset_bottom = -24
@@ -371,6 +389,7 @@ func _build_garage_modal() -> void:
 	garage_panel = ColorRect.new()
 	garage_panel.color = Color(0.02, 0.04, 0.09, 0.82)
 	garage_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(garage_panel)
 	garage_panel.visible = false
 	add_child(garage_panel)
 
@@ -419,6 +438,7 @@ func _build_map_modal() -> void:
 	map_panel = ColorRect.new()
 	map_panel.color = Color(0.02, 0.04, 0.09, 0.86)
 	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(map_panel)
 	map_panel.visible = false
 	add_child(map_panel)
 
@@ -442,7 +462,7 @@ func _build_map_modal() -> void:
 	head.add_theme_constant_override("separation", 8)
 	vb.add_child(head)
 	var title := Label.new()
-	title.text = "خريطة وسط صنعاء الحقيقية — اضغط للتوجيه أو اختر معلماً للانتقال"
+	title.text = "خريطة وسط صنعاء — اضغط لتحديد مسار أو اختر معلماً"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 18)
 	head.add_child(title)
@@ -454,6 +474,12 @@ func _build_map_modal() -> void:
 	var close_btn := _make_btn("إغلاق", Color(0.22, 0.28, 0.38), Vector2(76, 36), 14)
 	close_btn.pressed.connect(func(): map_panel.visible = false)
 	head.add_child(close_btn)
+
+	var map_credit := Label.new()
+	map_credit.text = "بيانات الطرق والمباني © OpenStreetMap contributors — ODbL 1.0"
+	map_credit.add_theme_font_size_override("font_size", 10)
+	map_credit.add_theme_color_override("font_color", Color(0.68, 0.75, 0.84))
+	vb.add_child(map_credit)
 
 	var body_h := HBoxContainer.new()
 	body_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -512,7 +538,22 @@ func _build_splash() -> void:
 	splash_panel = ColorRect.new()
 	splash_panel.color = Color(0.03, 0.05, 0.10, 0.80)
 	splash_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(splash_panel)
 	add_child(splash_panel)
+
+	# Real archive photograph of Sana'a is used as the title-screen backdrop.
+	var hero_texture: Texture2D = null
+	if ResourceLoader.exists("res://assets/photos/sanaa_street.jpg"):
+		hero_texture = ResourceLoader.load("res://assets/photos/sanaa_street.jpg") as Texture2D
+	if hero_texture != null:
+		var hero := TextureRect.new()
+		hero.texture = hero_texture
+		hero.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		hero.modulate = Color(1.0, 1.0, 1.0, 0.56)
+		hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		splash_panel.add_child(hero)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -528,7 +569,7 @@ func _build_splash() -> void:
 	card.add_child(vb)
 
 	var title := Label.new()
-	title.text = "صنعاء GTA 3D — إصدار Godot 4 الواقعي"
+	title.text = "صنعاء GTA 3D — عيش شوارع العاصمة"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(0.98, 0.78, 0.16))
@@ -562,6 +603,13 @@ func _build_splash() -> void:
 	# Highlight Shas default
 	car_btns[0].add_theme_stylebox_override("normal", _make_panel_style(Color(0.75, 0.45, 0.06), Color(0.98, 0.75, 0.14), 10, 2))
 
+	var photos_btn := _make_btn("شاهد صور صنعاء الحقيقية", Color(0.10, 0.28, 0.38), Vector2(0, 42), 15)
+	photos_btn.pressed.connect(func():
+		photos_panel.visible = true
+		_clear_all_touches()
+	)
+	vb.add_child(photos_btn)
+
 	var start_btn := _make_btn("انطلق في شوارع صنعاء", Color(0.92, 0.58, 0.06), Vector2(0, 56), 20)
 	start_btn.add_theme_color_override("font_color", Color(0.05, 0.07, 0.12))
 	start_btn.pressed.connect(func():
@@ -570,9 +618,127 @@ func _build_splash() -> void:
 	)
 	vb.add_child(start_btn)
 
+
+func _build_photo_gallery() -> void:
+	photos_panel = ColorRect.new()
+	photos_panel.color = Color(0.015, 0.025, 0.055, 0.97)
+	photos_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_ui_theme(photos_panel)
+	photos_panel.visible = false
+	add_child(photos_panel)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	photos_panel.add_child(margin)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.055, 0.085, 0.14, 0.99), Color(0.96, 0.62, 0.08, 0.72), 18, 2))
+	margin.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	card.add_child(vb)
+
+	var header := HBoxContainer.new()
+	vb.add_child(header)
+	var title := Label.new()
+	title.text = "صور توثيقية من صنعاء"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 21)
+	title.add_theme_color_override("font_color", Color(0.98, 0.78, 0.16))
+	header.add_child(title)
+
+	var close_btn := _make_btn("إغلاق", Color(0.22, 0.28, 0.38), Vector2(76, 36), 14)
+	close_btn.pressed.connect(func(): photos_panel.visible = false)
+	header.add_child(close_btn)
+
+	var intro := Label.new()
+	intro.text = "صور أرشيفية حقيقية للمقارنة البصرية مع عالم اللعبة. تاريخ كل صورة واسم المصور وترخيصها موضح أسفلها."
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.add_theme_font_size_override("font_size", 12)
+	intro.add_theme_color_override("font_color", Color(0.78, 0.83, 0.9))
+	vb.add_child(intro)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_child(scroll)
+
+	var photo_list := VBoxContainer.new()
+	photo_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	photo_list.add_theme_constant_override("separation", 12)
+	scroll.add_child(photo_list)
+
+	var photo_records: Array[Dictionary] = [
+		{
+			"path": "res://assets/photos/sanaa_street.jpg",
+			"title": "شارع وسوق من صنعاء",
+			"credit": "تصوير Ferdinand Reus • 15 يناير 2009 • CC BY-SA 2.0",
+		},
+		{
+			"path": "res://assets/photos/bab_al_yemen.jpg",
+			"title": "باب اليمن — صنعاء القديمة",
+			"credit": "تصوير Jialiang Gao • صورة أرشيفية من 1999 • CC BY-SA 2.5",
+		},
+		{
+			"path": "res://assets/photos/old_city_street.jpg",
+			"title": "مباني صنعاء القديمة",
+			"credit": "تصوير Rod Waddington • 2 يونيو 2015 • CC BY-SA 2.0",
+		},
+	]
+
+	for record in photo_records:
+		var photo_card := PanelContainer.new()
+		photo_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.19, 0.98), Color(1, 1, 1, 0.12), 12, 1))
+		photo_list.add_child(photo_card)
+
+		var photo_box := VBoxContainer.new()
+		photo_box.add_theme_constant_override("separation", 5)
+		photo_card.add_child(photo_box)
+
+		var photo_title := Label.new()
+		photo_title.text = str(record["title"])
+		photo_title.add_theme_font_size_override("font_size", 16)
+		photo_title.add_theme_color_override("font_color", Color.WHITE)
+		photo_box.add_child(photo_title)
+
+		var photo_path := str(record["path"])
+		var photo_texture: Texture2D = null
+		if ResourceLoader.exists(photo_path):
+			photo_texture = ResourceLoader.load(photo_path) as Texture2D
+		if photo_texture != null:
+			var image_view := TextureRect.new()
+			image_view.texture = photo_texture
+			image_view.custom_minimum_size = Vector2(0, 176)
+			image_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			image_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			image_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			image_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			photo_box.add_child(image_view)
+		else:
+			var missing := Label.new()
+			missing.text = "الصورة ستظهر في نسخة البناء بعد تنزيل أصول Wikimedia Commons."
+			missing.custom_minimum_size = Vector2(0, 64)
+			missing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			missing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			missing.add_theme_color_override("font_color", Color(0.72, 0.76, 0.83))
+			photo_box.add_child(missing)
+
+		var credit := Label.new()
+		credit.text = str(record["credit"])
+		credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		credit.add_theme_font_size_override("font_size", 11)
+		credit.add_theme_color_override("font_color", Color(0.7, 0.77, 0.86))
+		photo_box.add_child(credit)
+
 func _open_modal(panel: ColorRect) -> void:
 	garage_panel.visible = false
 	map_panel.visible = false
+	photos_panel.visible = false
 	panel.visible = true
 	_clear_all_touches()
 
@@ -580,7 +746,7 @@ func _open_full_map() -> void:
 	_open_modal(map_panel)
 
 func _is_modal_open() -> bool:
-	return splash_panel.visible or garage_panel.visible or map_panel.visible
+	return splash_panel.visible or garage_panel.visible or map_panel.visible or photos_panel.visible
 
 func _clear_all_touches() -> void:
 	_finger_actions.clear()

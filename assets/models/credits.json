@@ -1,0 +1,90 @@
+[
+  {
+    "file": "sanaa_sedan.glb",
+    "title": "Sedan",
+    "asset_file": "sedan.glb",
+    "size_metres": "4.76 × 1.88 × 1.45 m",
+    "triangles": 568,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/sedan.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "sanaa_hatchback.glb",
+    "title": "Hatchback",
+    "asset_file": "hatchback.glb",
+    "size_metres": "4.06 × 1.84 × 1.48 m",
+    "triangles": 568,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/hatchback.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "sanaa_suv.glb",
+    "title": "SUV",
+    "asset_file": "suv.glb",
+    "size_metres": "4.91 × 2.03 × 1.82 m",
+    "triangles": 568,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/suv.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "sanaa_taxi.glb",
+    "title": "Taxi",
+    "asset_file": "taxi.glb",
+    "size_metres": "4.76 × 1.88 × 1.65 m",
+    "triangles": 580,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/taxi.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "sanaa_pickup.glb",
+    "title": "Pickup truck",
+    "asset_file": "pickup.glb",
+    "size_metres": "5.46 × 2.06 × 1.85 m",
+    "triangles": 612,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/pickup.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "sanaa_van.glb",
+    "title": "Van",
+    "asset_file": "van.glb",
+    "size_metres": "5.16 × 2.25 × 2.15 m",
+    "triangles": 580,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/van.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "sanaa_bus.glb",
+    "title": "Bus",
+    "asset_file": "bus.glb",
+    "size_metres": "11.16 × 2.8 × 3.1 m",
+    "triangles": 744,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/bus.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "sanaa_box_truck.glb",
+    "title": "Box truck",
+    "asset_file": "box_truck.glb",
+    "size_metres": "7.56 × 2.7 × 3.35 m",
+    "triangles": 796,
+    "license": "CC0 1.0",
+    "source": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/files/glb/box_truck.glb",
+    "source_page": "https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  }
+]

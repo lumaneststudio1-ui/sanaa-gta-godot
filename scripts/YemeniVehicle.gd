@@ -9,57 +9,57 @@ const CATALOG := [
 		"id": "shas",
 		"name": "شاص تويوتا 4x4",
 		"tagline": "عزم جبار وثبات مع نظام تعليق قوي",
-		"mass": 160.0,
-		"engine_power": 420.0,
-		"brake_power": 16.0,
+		"mass": 1600.0,
+		"engine_power": 82.0,
+		"brake_power": 48.0,
 		"max_kmh": 160.0,
-		"awd": true,
+		"drive": "all",
 		"wheel_r": 0.47,
 		"susp_stiff": 44.0,
 		"susp_travel": 0.30,
-		"grip": 3.1,
+		"grip": 1.45,
 	},
 	{
 		"id": "habba",
 		"name": "حبة وربع 4x4",
 		"tagline": "خفة حركة والتفاف سريع في الزحمة",
-		"mass": 140.0,
-		"engine_power": 395.0,
-		"brake_power": 15.0,
+		"mass": 1450.0,
+		"engine_power": 76.0,
+		"brake_power": 44.0,
 		"max_kmh": 168.0,
-		"awd": true,
+		"drive": "all",
 		"wheel_r": 0.45,
 		"susp_stiff": 48.0,
 		"susp_travel": 0.27,
-		"grip": 3.25,
+		"grip": 1.55,
 	},
 	{
 		"id": "taxi",
 		"name": "تاكسي صنعاء",
 		"tagline": "الأسرع في شارع الزبيري والدريفت",
-		"mass": 120.0,
-		"engine_power": 370.0,
-		"brake_power": 14.5,
+		"mass": 1320.0,
+		"engine_power": 72.0,
+		"brake_power": 42.0,
 		"max_kmh": 185.0,
-		"awd": true,
+		"drive": "front",
 		"wheel_r": 0.37,
 		"susp_stiff": 52.0,
 		"susp_travel": 0.22,
-		"grip": 3.35,
+		"grip": 1.6,
 	},
 	{
 		"id": "bus",
 		"name": "باص خط (دباب)",
 		"tagline": "فرزة التحرير — باب اليمن — الزبيري",
-		"mass": 155.0,
-		"engine_power": 345.0,
-		"brake_power": 14.0,
+		"mass": 2250.0,
+		"engine_power": 108.0,
+		"brake_power": 62.0,
 		"max_kmh": 135.0,
-		"awd": true,
+		"drive": "rear",
 		"wheel_r": 0.38,
 		"susp_stiff": 40.0,
 		"susp_travel": 0.26,
-		"grip": 2.95,
+		"grip": 1.28,
 	},
 ]
 
@@ -88,13 +88,15 @@ var is_boosting: bool = false
 func configure_vehicle(idx: int) -> void:
 	spec = CATALOG[posmod(idx, CATALOG.size())]
 	mass = float(spec["mass"])
+	# World and building bodies remain on layer 1; AI traffic uses layer 2.
+	collision_mask = collision_mask | 2
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, -0.45, 0.05)
 	linear_damp = 0.04
 	angular_damp = 0.25
 
 	var phys := PhysicsMaterial.new()
-	phys.friction = 0.05
+	phys.friction = 1.0
 	phys.bounce = 0.02
 	physics_material_override = phys
 
@@ -145,15 +147,15 @@ func _physics_process(delta: float) -> void:
 			eng = -ctrl_brake * max_power * 0.58
 	else:
 		# Hold rock-solid at standstill; smooth coasting at speed
-		brk = 8.0 if speed_kmh < 2.2 else 0.65
+		brk = 42.0 if speed_kmh < 2.2 else 0.65
 
 	# Real Handbrake Drift: lowers rear tire lateral grip & lets you hold sweeping drifts!
 	var base_grip := float(spec["grip"])
 	if ctrl_handbrake and speed_kmh > 14.0:
-		brk = maxf(brk, 3.8)
+		brk = maxf(brk, 22.0)
 		is_drifting = true
 		for rw in rear_wheels:
-			rw.wheel_friction_slip = 0.82
+			rw.wheel_friction_slip = 0.72
 	else:
 		is_drifting = false
 		for rw in rear_wheels:
@@ -194,6 +196,46 @@ func _physics_process(delta: float) -> void:
 		brake_mat.emission_energy_multiplier = 3.2 if (ctrl_brake > 0.1 or ctrl_handbrake) else 0.45
 	if reverse_mat != null:
 		reverse_mat.emission_energy_multiplier = 2.8 if forward_speed < -0.4 else 0.05
+
+
+func _add_vehicle_exterior_details(
+	body: Node3D,
+	vid: String,
+	mat_black: Material,
+	mat_chrome: Material,
+	mat_head: Material,
+	mat_brake: Material,
+	mat_reverse: Material
+) -> void:
+	var front_z := 2.48 if vid == "shas" else (2.18 if vid == "bus" else (2.12 if vid == "habba" else 2.20))
+	var rear_z := -2.62 if vid == "shas" else (-2.20 if vid == "bus" else -2.12)
+	var body_width := 1.84 if vid != "taxi" else 1.82
+
+	# Raised front/rear bumpers, grille bars and plate recesses make the silhouettes
+	# read as road vehicles rather than unadorned primitive boxes.
+	_add_box(body, Vector3(body_width + 0.10, 0.20, 0.16), Vector3(0.0, 0.70, front_z), mat_black)
+	_add_box(body, Vector3(body_width + 0.10, 0.18, 0.16), Vector3(0.0, 0.68, rear_z), mat_black)
+	_add_box(body, Vector3(0.78, 0.28, 0.055), Vector3(0.0, 0.91, front_z + 0.075), mat_black)
+	for bar in range(4):
+		_add_box(body, Vector3(0.72, 0.025, 0.025), Vector3(0.0, 0.82 + float(bar) * 0.06, front_z + 0.11), mat_chrome)
+
+	var plate_mat := _make_mat(Color(0.92, 0.94, 0.92), 0.35, 0.12)
+	_add_box(body, Vector3(0.48, 0.14, 0.025), Vector3(0.0, 0.88, front_z + 0.12), plate_mat)
+	_add_box(body, Vector3(0.48, 0.14, 0.025), Vector3(0.0, 0.86, rear_z - 0.09), plate_mat)
+	for side in [-1.0, 1.0]:
+		_add_box(body, Vector3(0.28, 0.16, 0.035), Vector3(side * (body_width * 0.36), 1.07, front_z + 0.12), mat_head)
+		_add_box(body, Vector3(0.25, 0.18, 0.035), Vector3(side * (body_width * 0.39), 1.04, rear_z - 0.10), mat_brake)
+		_add_box(body, Vector3(0.12, 0.12, 0.025), Vector3(side * (body_width * 0.39), 0.88, rear_z - 0.10), mat_reverse)
+
+	# Mirrors, handles and side trim are repeated on both sides.
+	for side in [-1.0, 1.0]:
+		var mirror := _add_box(body, Vector3(0.16, 0.12, 0.22), Vector3(side * (body_width * 0.54), 1.43, 0.82), mat_black)
+		mirror.rotation.z = side * -0.12
+		_add_box(body, Vector3(0.06, 0.05, 0.18), Vector3(side * (body_width * 0.51), 1.12, 0.28), mat_chrome)
+		_add_box(body, Vector3(0.06, 0.05, 0.18), Vector3(side * (body_width * 0.51), 1.12, -0.55), mat_chrome)
+		_add_box(body, Vector3(0.035, 0.08, 0.16), Vector3(side * (body_width * 0.51), 0.78, 1.15), mat_black)
+
+	# Round wheel hubs and visible lug hardware.
 
 func _make_mat(col: Color, rough: float = 0.28, metal: float = 0.25) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -379,6 +421,8 @@ func _build_chassis_and_wheels(vid: String) -> void:
 			[Vector3(0.88, 0.52, -1.28), false],
 		]
 
+	_add_vehicle_exterior_details(body, vid, mat_black, mat_chrome, mat_head, brake_mat, reverse_mat)
+
 	var tire_mat := _make_mat(Color(0.09, 0.10, 0.11), 0.88, 0.08)
 	var rim_mat := _make_mat(Color(0.86, 0.88, 0.92), 0.20, 0.88)
 	var wr := float(spec["wheel_r"])
@@ -392,20 +436,21 @@ func _build_chassis_and_wheels(vid: String) -> void:
 		wh.wheel_rest_length = 0.24
 		wh.suspension_travel = float(spec["susp_travel"])
 		wh.suspension_stiffness = float(spec["susp_stiff"])
-		wh.suspension_max_force = 6000.0
+		wh.suspension_max_force = 8500.0
 		wh.damping_compression = 1.9
 		wh.damping_relaxation = 2.6
-		wh.wheel_friction_slip = float(spec["grip"]) + (0.25 if is_front else 0.0)
+		wh.wheel_friction_slip = float(spec["grip"]) + (0.12 if is_front else 0.0)
 		wh.wheel_roll_influence = 0.12
 		wh.use_as_steering = is_front
-		wh.use_as_traction = true if bool(spec["awd"]) else (not is_front)
+		var drive_type := str(spec.get("drive", "all"))
+		wh.use_as_traction = drive_type == "all" or (drive_type == "front" and is_front) or (drive_type == "rear" and not is_front)
 
 		var tire := MeshInstance3D.new()
 		var tc := CylinderMesh.new()
 		tc.top_radius = wr
 		tc.bottom_radius = wr
 		tc.height = 0.30
-		tc.radial_segments = 14
+		tc.radial_segments = 32
 		tc.material = tire_mat
 		tire.mesh = tc
 		tire.rotation.z = PI * 0.5
@@ -416,11 +461,22 @@ func _build_chassis_and_wheels(vid: String) -> void:
 		rc.top_radius = wr * 0.58
 		rc.bottom_radius = wr * 0.58
 		rc.height = 0.32
-		rc.radial_segments = 10
+		rc.radial_segments = 20
 		rc.material = rim_mat
 		rim.mesh = rc
 		rim.rotation.z = PI * 0.5
 		wh.add_child(rim)
+
+		var hub := MeshInstance3D.new()
+		var hub_mesh := CylinderMesh.new()
+		hub_mesh.top_radius = wr * 0.20
+		hub_mesh.bottom_radius = wr * 0.20
+		hub_mesh.height = 0.35
+		hub_mesh.radial_segments = 20
+		hub_mesh.material = mat_chrome
+		hub.mesh = hub_mesh
+		hub.rotation.z = PI * 0.5
+		wh.add_child(hub)
 
 		add_child(wh)
 		if is_front:
@@ -445,3 +501,35 @@ func _build_chassis_and_wheels(vid: String) -> void:
 	headlight_r.position = Vector3(0.66, 1.06, 2.35)
 	headlight_r.rotation_degrees = Vector3(-6.0, 180.0, 0.0)
 	add_child(headlight_r)
+
+	# Replace the placeholder box body with a licensed, real-scale glTF vehicle
+	# whenever its model was downloaded by CI. Physics chassis/wheels remain
+	# VehicleBody3D + VehicleWheel3D and are independent from the render asset.
+	var imported_path := "res://assets/models/sanaa_pickup.glb"
+	match vid:
+		"habba":
+			imported_path = "res://assets/models/sanaa_suv.glb"
+		"taxi":
+			imported_path = "res://assets/models/sanaa_taxi.glb"
+		"bus":
+			imported_path = "res://assets/models/sanaa_van.glb"
+	if ResourceLoader.exists(imported_path):
+		var imported_scene := ResourceLoader.load(imported_path) as PackedScene
+		if imported_scene != null:
+			var imported_model := imported_scene.instantiate() as Node3D
+			if imported_model != null:
+				# The licensed source models already face +Z in Godot. Wheels are
+				# separate nodes and are replaced by the live VehicleWheel3D objects.
+				imported_model.rotation.y = 0.0
+				add_child(imported_model)
+				body.visible = false
+				_hide_imported_wheel_meshes(imported_model)
+
+func _hide_imported_wheel_meshes(node: Node) -> void:
+	for child in node.get_children():
+		if child is Node3D:
+			var node_name := str(child.name).to_lower()
+			if "wheel" in node_name or "tire" in node_name or "rim" in node_name:
+				child.visible = false
+				continue
+		_hide_imported_wheel_meshes(child)

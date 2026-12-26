@@ -192,9 +192,9 @@ func _build_roads() -> void:
 		else:
 			two_way.append(r)
 
-	_add_road_mesh(side_roads, "res://assets/textures/tex_asphalt_side.png", -0.05, 1.0)
-	_add_road_mesh(two_way, "res://assets/textures/tex_asphalt_two_way.png", -0.015, 1.0)
-	_add_road_mesh(one_way, "res://assets/textures/tex_asphalt_one_way.png", 0.015, 1.0)
+	_add_road_mesh(side_roads, "res://assets/textures/tex_asphalt_side.png", 0.003, 1.0)
+	_add_road_mesh(two_way, "res://assets/textures/tex_asphalt_two_way.png", 0.025, 1.0)
+	_add_road_mesh(one_way, "res://assets/textures/tex_asphalt_one_way.png", 0.047, 1.0)
 
 func _add_road_mesh(road_list: Array, tex_path: String, y_h: float, _alpha_val: float) -> void:
 	if road_list.is_empty():
